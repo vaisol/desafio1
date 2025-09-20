@@ -198,7 +198,7 @@ HCMS> exit                          # Exit application
 - Rate limiting and quiet hours
 - Delivery tracking
 
-#### 6. Patient Simulation (`simulation.py`)
+#### 6. Patient Simulation (`simulate.py`)
 - `PatientFlowSimulator`: Realistic patient generation
 - Arrival pattern modeling
 - Service duration distributions
@@ -375,10 +375,10 @@ healthcare-queue-system/
 ├── animation.py         # Real-time visualization
 ├── waiting_time.py      # Time estimation algorithms
 ├── notifications.py     # Notification system
-├── simulation.py        # Patient flow simulation
+├── simulate.py          # Patient flow simulation
 ├── api_integration.py   # External system integration
 ├── testing_framework.py # Comprehensive testing
-└── main.py             # Main application
+└── main.py              # Main application
 ```
 
 ## License

@@ -52,7 +52,7 @@ The Healthcare Queue Management System is a comprehensive Python-based solution 
 - No resource reservation system
 - Limited error recovery mechanisms
 
-#### 3. **Patient Arrival Simulator** (`simulation.py`)
+#### 3. **Patient Arrival Simulator** (`simulate.py`)
 **Implementation Details:**
 - **Arrival Interval**: 2 seconds between patients (configurable)
 - **Patient Generation**: Realistic demographic profiles with weighted distributions
@@ -109,9 +109,9 @@ The Healthcare Queue Management System is a comprehensive Python-based solution 
 ### Internal Dependencies
 ```
 main.py → queue_manager.py → core.py
-main.py → simulation.py → core.py, queue_manager.py
+main.py → simulate.py → core.py, queue_manager.py
 main.py → animation.py → core.py, queue_manager.py
-simulation.py → notifications.py → core.py
+simulate.py → notifications.py → core.py
 ```
 
 ### External Dependencies

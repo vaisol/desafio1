@@ -7,7 +7,7 @@ O sistema foi completamente reformulado para atender aos requisitos específicos
 
 1. **✅ Avatares Humanos**: Substituição de representação por quadrados por avatares humanos realistas
 2. **✅ Distribuição Inteligente**: Algoritmo de alocação baseado no menor tempo de espera
-3. **✅ Exames Brasileiros**: Implementação de 10 tipos de exames com durações específicas
+3. **✅ Exames **: Implementação de 10 tipos de exames com durações específicas
 
 ---
 
@@ -15,9 +15,9 @@ O sistema foi completamente reformulado para atender aos requisitos específicos
 
 ### Componentes Principais
 
-#### 1. **Core Data Structures** (`core_healthcare_br.py`)
+#### 1. **Core Data Structures** (`queuecore.py`)
 **Regras de Negócio Implementadas:**
-- 10 tipos de exames ocupacionais brasileiros com durações específicas
+- 10 tipos de exames ocupacionais  com durações específicas
 - Sistema de pré-requisitos (jejum, amostras biológicas)
 - Priorização baseada em urgência médica
 - Compatibilidade sala-exame-profissional
@@ -38,7 +38,7 @@ EXAM_DURATIONS = {
 }
 ```
 
-#### 2. **Smart Queue Distribution** (`pygame_healthcare_br.py`)
+#### 2. **Smart Queue Distribution** (`queuecare_ui.py`)
 **Algoritmo de Distribuição Inteligente:**
 ```python
 class SmartQueueDistributor:
@@ -60,7 +60,7 @@ class SmartQueueDistributor:
 - Redução de tempo médio de espera
 - Otimização de utilização de recursos
 
-#### 3. **Human Avatar Rendering** (`pygame_healthcare_br.py`)
+#### 3. **Human Avatar Rendering** (`queuecare_ui.py`)
 **Implementação de Avatares Humanos:**
 ```python
 def draw_human_avatar(surface, x, y, size, color, priority=1):
@@ -272,7 +272,7 @@ def _monitor_loop(self):
 ### Objetivos Alcançados
 ✅ **Representação Visual**: Avatares humanos implementados com sucesso  
 ✅ **Distribuição Inteligente**: Algoritmo de menor tempo de espera funcionando  
-✅ **Exames Brasileiros**: 10 tipos de exames com durações corretas  
+✅ **Exames **: 10 tipos de exames com durações corretas  
 ✅ **Interface Localizada**: Textos em português brasileiro  
 ✅ **Performance**: 30 FPS com renderização suave  
 
@@ -309,7 +309,7 @@ O sistema implementado atende completamente aos requisitos solicitados, fornecen
 
 1. **✅ Avatares Humanos**: Representação visual humanizada e intuitiva
 2. **✅ Distribuição Inteligente**: Algoritmo otimizado para menor tempo de espera
-3. **✅ Exames Brasileiros**: Implementação completa com durações específicas
+3. **✅ Exames **: Implementação completa com durações específicas
 
 A arquitetura modular e os padrões de design utilizados garantem um sistema robusto, escalável e de fácil manutenção, adequado para ambientes de saúde ocupacional brasileira.
 

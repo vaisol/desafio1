@@ -14,9 +14,9 @@ import time
 import threading
 from datetime import datetime
 
-from core_healthcare_br import *
-from pygame_healthcare_br import BrazilianHealthcareQueueManager, BrazilianHealthcarePygameDisplay
-from simulation_br import BrazilianPatientSimulator
+from queuecore import *
+from queuecare_ui import BrazilianHealthcareQueueManager, BrazilianHealthcarePygameDisplay
+from simulate import BrazilianPatientSimulator, create_brazilian_healthcare_setup
 
 
 def setup_brazilian_healthcare_facility():
@@ -73,7 +73,7 @@ class BrazilianHealthcareApplication:
         self.simulator = BrazilianPatientSimulator(self.queue_manager)
         self.display = None
         
-    def run_demo(self, duration_minutes: int = 15):
+    def run(self, duration_minutes: int = 15):
         """Run complete demo with Brazilian healthcare system"""
         print("\n" + "="*70)
         print("🇧🇷 SISTEMA DE FILAS - SAÚDE OCUPACIONAL BRASILEIRA")
@@ -81,17 +81,13 @@ class BrazilianHealthcareApplication:
         print("Melhorias implementadas:")
         print("✅ 1. Avatares humanos para representar pacientes")
         print("✅ 2. Distribuição inteligente (menor tempo de espera)")
-        print("✅ 3. Exames brasileiros com durações corretas")
+        print("✅ 3. Exames com durações corretas")
         print("="*70)
         
         try:
             # Start queue monitoring
             self.queue_manager.start_monitoring()
             print("🔄 Sistema de monitoramento iniciado")
-            
-            # Start patient simulation
-            self.simulator.start_simulation(duration_minutes)
-            print(f"👥 Simulação de pacientes iniciada ({duration_minutes} min)")
             
             # Start pygame display
             self.display = BrazilianHealthcarePygameDisplay(self.queue_manager)
@@ -103,7 +99,7 @@ class BrazilianHealthcareApplication:
             print(f"\n🎯 Sistema rodando por {duration_minutes} minutos")
             print("📊 Observe a distribuição inteligente de pacientes!")
             print("👤 Avatares humanos representam os pacientes")
-            print("⏱️  Tempos de exame brasileiros implementados")
+            print("⏱️  Tempos de exame  implementados")
             print("\n🎮 Pressione ESC ou feche a janela para sair")
             
             # Run display
@@ -179,6 +175,8 @@ class BrazilianHealthcareApplication:
         # Final statistics
         self._print_final_statistics()
     
+
+    
     def _print_final_statistics(self):
         """Print final system statistics"""
         if not self.simulator:
@@ -230,18 +228,34 @@ class BrazilianHealthcareApplication:
 
 def main():
     """Main entry point"""
-    duration = 15  # Default 15 minutes
+    mode = "start"  # Default mode
+    duration = None
     
     if len(sys.argv) > 1:
-        try:
-            duration = int(sys.argv[1])
-        except ValueError:
-            print("⚠️  Duração inválida, usando 15 minutos")
+        if sys.argv[1] == "sim":
+            mode = "sim"
+            duration = int(sys.argv[2]) if len(sys.argv) > 2 else 60
+        elif sys.argv[1] == "guisim":
+            mode = "guisim"
+        else:
+            mode = "start"
     
     print("🚀 Iniciando Sistema de Filas - Saúde Ocupacional Brasileira")
     
     app = BrazilianHealthcareApplication()
-    app.run_demo(duration)
+    
+    if mode == "sim":
+        # Queue management + background sim
+        app.simulator.start_simulation(duration)
+        app.run()
+    elif mode == "guisim":
+        # Queue management + GUI + simulation
+        app.simulator.start_simulation(30)
+        app.run()
+    else:
+        # Just queue management, wait for API
+        print("📡 Aguardando pacientes via API...")
+        app.run()
 
 
 if __name__ == "__main__":

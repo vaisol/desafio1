@@ -16,7 +16,7 @@ import math
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
-from core_healthcare_br import *
+from queuecore import *
 
 
 # Colors
@@ -291,9 +291,11 @@ class BrazilianHealthcarePygameDisplay:
                 id_rect = id_text.get_rect(center=(avatar_x, avatar_y + avatar_size))
                 self.screen.blit(id_text, id_rect)
                 
-                # Wait time
-                wait_minutes = (datetime.now() - patient.arrival_time).total_seconds() / 60
-                wait_text = self.small_font.render(f"{wait_minutes:.0f}m", True, COLORS['dark'])
+                # Individual wait time (time already waiting + estimated remaining)
+                time_waiting = (datetime.now() - patient.arrival_time).total_seconds() / 60
+                estimated_remaining = queue.get_individual_wait_time(patient.patient_id)
+                total_wait = time_waiting + estimated_remaining
+                wait_text = self.small_font.render(f"{total_wait:.0f}m", True, COLORS['dark'])
                 wait_rect = wait_text.get_rect(center=(avatar_x, avatar_y + avatar_size + 15))
                 self.screen.blit(wait_text, wait_rect)
                 

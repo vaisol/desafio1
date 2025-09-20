@@ -196,52 +196,32 @@ class ExamQueue:
         return False
     
     def get_estimated_wait_time(self) -> float:
-        """Calculate estimated wait time in minutes"""
+        """Calculate estimated wait time in minutes for all patients in queue"""
         if not self.patients:
             return 0.0
         
+        # Calculate cumulative wait time for all patients
         total_time = 0.0
         for patient in self.patients:
-            if patient.has_completed_prerequisites():
-                total_time += patient.estimated_duration
+            total_time += patient.estimated_duration
         
         return total_time
+    
+    def get_individual_wait_time(self, target_patient_id: str) -> float:
+        """Calculate estimated wait time for a specific patient"""
+        wait_time = 0.0
+        
+        for patient in self.patients:
+            if patient.patient_id == target_patient_id:
+                break
+            # Only count patients ahead that can be processed
+            if patient.has_completed_prerequisites():
+                wait_time += patient.estimated_duration
+        
+        return wait_time
 
 
-def create_brazilian_healthcare_setup():
-    """Create Brazilian healthcare facility setup"""
-    
-    # Create staff
-    staff = [
-        Staff("ENF001", "Enfermeira Ana", StaffType.NURSE, 
-              specialties=[ExamType.EXAMES_LABORATORIAIS, ExamType.ELETROCARDIOGRAMA]),
-        Staff("ENF002", "Enfermeira Maria", StaffType.NURSE,
-              specialties=[ExamType.ESPIROMETRIA, ExamType.TVI_ACUIDADE_VISUAL]),
-        Staff("TEC001", "Técnico João", StaffType.TECHNICIAN,
-              specialties=[ExamType.AUDIOMETRIA, ExamType.RX]),
-        Staff("TEC002", "Técnica Paula", StaffType.TECHNICIAN,
-              specialties=[ExamType.ELETROENCEFALOGRAMA, ExamType.TESTE_ERGOMETRICO]),
-        Staff("MD001", "Dr. Silva", StaffType.MD,
-              specialties=[ExamType.CONSULTA_OCUPACIONAL, ExamType.CONSULTA_OFTALMOLOGICA]),
-        Staff("MD002", "Dra. Santos", StaffType.MD,
-              specialties=[ExamType.CONSULTA_OCUPACIONAL, ExamType.CONSULTA_OFTALMOLOGICA])
-    ]
-    
-    # Create exam rooms
-    rooms = [
-        ExamRoom("SALA01", [ExamType.EXAMES_LABORATORIAIS], assigned_staff=staff[0]),
-        ExamRoom("SALA02", [ExamType.AUDIOMETRIA], assigned_staff=staff[2]),
-        ExamRoom("SALA03", [ExamType.CONSULTA_OCUPACIONAL], assigned_staff=staff[4]),
-        ExamRoom("SALA04", [ExamType.CONSULTA_OFTALMOLOGICA], assigned_staff=staff[5]),
-        ExamRoom("SALA05", [ExamType.ELETROCARDIOGRAMA], assigned_staff=staff[0]),
-        ExamRoom("SALA06", [ExamType.ELETROENCEFALOGRAMA], assigned_staff=staff[3]),
-        ExamRoom("SALA07", [ExamType.ESPIROMETRIA], assigned_staff=staff[1]),
-        ExamRoom("SALA08", [ExamType.RX], assigned_staff=staff[2]),
-        ExamRoom("SALA09", [ExamType.TESTE_ERGOMETRICO], assigned_staff=staff[3]),
-        ExamRoom("SALA10", [ExamType.TVI_ACUIDADE_VISUAL], assigned_staff=staff[1])
-    ]
-    
-    return staff, rooms
+
 
 
 def create_sample_patient(exam_type: ExamType) -> Patient:
