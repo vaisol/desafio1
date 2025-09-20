@@ -1,0 +1,12 @@
+mise.*
+.env*
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+venv/
+*.html
+*.log
+.DS_Store
+.vscode/
