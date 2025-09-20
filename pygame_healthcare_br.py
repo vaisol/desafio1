@@ -307,20 +307,22 @@ class BrazilianHealthcarePygameDisplay:
     
     def draw_legend(self):
         """Draw legend for exam types"""
-        legend_rect = pygame.Rect(10, self.height - 150, 280, 140)
+        # Position legend in right bottom corner
+        legend_width = 300
+        legend_height = 140
+        legend_rect = pygame.Rect(self.width - legend_width - 10, self.height - legend_height - 10, 
+                                 legend_width, legend_height)
         pygame.draw.rect(self.screen, COLORS['light'], legend_rect)
         pygame.draw.rect(self.screen, COLORS['dark'], legend_rect, 1)
         
         legend_text = self.font.render("Legenda dos Exames:", True, COLORS['dark'])
         self.screen.blit(legend_text, (legend_rect.x + 5, legend_rect.y + 5))
         
-        # Show exam colors
+        # Show exam colors in 2 columns
         y_pos = legend_rect.y + 25
         col = 0
         for exam_type, color in list(EXAM_COLORS.items())[:8]:  # Show first 8
-            x_pos = legend_rect.x + 5 + (col % 2) * 135
-            if col % 2 == 0 and col > 0:
-                y_pos += 15
+            x_pos = legend_rect.x + 5 + (col % 2) * 145
             
             # Color indicator (small human avatar)
             draw_human_avatar(self.screen, x_pos + 10, y_pos + 8, 16, color)
@@ -424,16 +426,33 @@ class BrazilianHealthcareQueueManager:
             next_patient = None
             source_queue = None
             
+            # First try to find patients with completed prerequisites
             for queue_id, queue in self.exam_queues.items():
                 for exam_type in room.exam_types:
                     if exam_type in queue.exam_types:
-                        patient = queue.get_next_patient()
+                        patient = queue.get_next_patient()  # This checks prerequisites
                         if patient and patient.exam_type in room.exam_types:
                             next_patient = patient
                             source_queue = queue
                             break
                 if next_patient:
                     break
+            
+            # If no patient with completed prerequisites, take any waiting patient
+            if not next_patient:
+                for queue_id, queue in self.exam_queues.items():
+                    for exam_type in room.exam_types:
+                        if exam_type in queue.exam_types and queue.patients:
+                            # Take first patient regardless of prerequisites
+                            for patient in queue.patients:
+                                if patient.exam_type in room.exam_types:
+                                    next_patient = patient
+                                    source_queue = queue
+                                    break
+                            if next_patient:
+                                break
+                    if next_patient:
+                        break
             
             if not next_patient or not source_queue:
                 return False
@@ -515,8 +534,13 @@ class BrazilianHealthcareQueueManager:
                         self.complete_service(patient_id)
                 
                 # Try to process next patients
+                processed_count = 0
                 for room_id in self.exam_rooms.keys():
-                    self.process_next_patient(room_id)
+                    if self.process_next_patient(room_id):
+                        processed_count += 1
+                
+                if processed_count > 0:
+                    print(f"🏥 Processados {processed_count} pacientes para atendimento")
                 
                 time.sleep(3)  # Check every 3 seconds
                 

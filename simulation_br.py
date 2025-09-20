@@ -60,8 +60,8 @@ class BrazilianPatientSimulator:
         # Simulate prerequisite completion
         for prereq in patient.prerequisites:
             if prereq.type != PrerequisiteType.NONE:
-                # 80% chance prerequisites are completed for Brazilian patients
-                prereq.completed = random.random() < 0.8
+                # 90% chance prerequisites are completed for Brazilian patients
+                prereq.completed = random.random() < 0.9
         
         return patient
     
