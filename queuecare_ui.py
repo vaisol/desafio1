@@ -300,9 +300,6 @@ class BrazilianHealthcarePygameDisplay:
                 
                 # Avatar color based on exam type
                 avatar_color = EXAM_COLORS.get(patient.exam_type, COLORS['info'])
-                
-                # Check for animation trigger
-                should_animate = (j == 0 and estimated_wait <= 2)
 
                 # Draw human avatar
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size, 
@@ -317,6 +314,9 @@ class BrazilianHealthcarePygameDisplay:
                 # Individual wait time based on queue position
                 patient_position = j + 1  # Position in queue (1-based)
                 estimated_wait = queue.get_individual_wait_time(patient.patient_id)
+
+                # Check for animation trigger
+                should_animate = (j == 0 and estimated_wait <= 2)
                 
                 # For first patient, show countdown with special formatting
                 if patient_position == 1 and queue.first_patient_service_start:
