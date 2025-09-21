@@ -172,10 +172,10 @@ class BrazilianHealthcarePygameDisplay:
         self.sidebar_width = 300
         self.queue_panel_width = (width - self.sidebar_width) // 2
 
-        # Buttons (shifted left by 302px, approx. 8cm)
-        self.add_patient_button = pygame.Rect(self.width - 290 - 302, self.height - 60, 120, 40)
-        self.simulate_button = pygame.Rect(self.width - 160 - 302, self.height - 60, 100, 40)
-        self.reset_button = pygame.Rect(self.width - 50 - 302, self.height - 60, 40, 40)
+        # Buttons (shifted left and resized)
+        self.add_patient_button = pygame.Rect(self.width - 652, self.height - 60, 120, 40)
+        self.simulate_button = pygame.Rect(self.width - 522, self.height - 60, 100, 40)
+        self.reset_button = pygame.Rect(self.width - 412, self.height - 60, 100, 40)
 
         # Form state
         self.form_active = False
@@ -540,8 +540,8 @@ class BrazilianHealthcarePygameDisplay:
 
         # Reset Button
         pygame.draw.rect(self.screen, COLORS['danger'], self.reset_button, border_radius=5)
-        reset_text = self.font.render("R", True, COLORS['light'])
-        self.screen.blit(reset_text, (self.reset_button.x + 15, self.reset_button.y + 12))
+        reset_text = self.font.render("Reset", True, COLORS['light'])
+        self.screen.blit(reset_text, (self.reset_button.x + 30, self.reset_button.y + 12))
 
     def run(self):
         """Main display loop"""
