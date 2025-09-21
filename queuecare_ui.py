@@ -48,8 +48,11 @@ EXAM_COLORS = {
 }
 
 
-def draw_human_avatar(surface, x, y, size, color, priority=1):
-    """Draw a simple human avatar"""
+AVATAR_IMAGE = None
+
+
+def _draw_fallback_avatar(surface, x, y, size, color, priority=1):
+    """Draw a simple human avatar as a fallback"""
     # Head
     head_radius = size // 4
     pygame.draw.circle(surface, color, (x, y - size//3), head_radius)
@@ -77,6 +80,38 @@ def draw_human_avatar(surface, x, y, size, color, priority=1):
         font = pygame.font.Font(None, 16)
         priority_text = font.render("!", True, COLORS['light'])
         surface.blit(priority_text, (x + size//3 - 3, y - size//3 - 6))
+
+
+def draw_human_avatar(surface, x, y, size, color, priority=1):
+    """Draw a human avatar from an image with a priority-colored outline."""
+    global AVATAR_IMAGE
+
+    if AVATAR_IMAGE is None:
+        try:
+            AVATAR_IMAGE = pygame.image.load("avatar1.png").convert_alpha()
+        except pygame.error:
+            AVATAR_IMAGE = False
+
+    if AVATAR_IMAGE is False:
+        _draw_fallback_avatar(surface, x, y, size, color, priority)
+        return
+
+    outline_thickness = 3
+    outline_color = None
+
+    if priority >= 4:
+        outline_color = COLORS['danger']
+    elif priority == 3:
+        outline_color = COLORS['warning']
+
+    avatar_rect = pygame.Rect(x - size // 2, y - size // 2, size, size)
+
+    if outline_color:
+        outline_rect = avatar_rect.inflate(outline_thickness * 2, outline_thickness * 2)
+        pygame.draw.rect(surface, outline_color, outline_rect, border_radius=8)
+
+    scaled_avatar = pygame.transform.scale(AVATAR_IMAGE, (size, size))
+    surface.blit(scaled_avatar, avatar_rect)
 
 
 class SmartQueueDistributor:
