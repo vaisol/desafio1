@@ -57,7 +57,7 @@ class BrazilianPatientSimulator:
         self.running = False
         self.simulator_thread = None
         self.patients_added = 0
-        self.arrival_interval = 4.0  # 4 seconds between arrivals
+        self.arrival_interval = 60.0  # 60 seconds (1 minutes) between arrivals
         
         # Balanced exam distribution to ensure all queues are populated
         self.exam_weights = {
@@ -116,7 +116,7 @@ class BrazilianPatientSimulator:
             print(f"⚠️ Failed to add manual patient.")
         return success
 
-    def simulate_patient_burst(self, count=5):
+    def simulate_patient_burst(self, count=20):
         """Generates and adds a burst of new patients."""
         print(f"💥 Simulating a burst of {count} new patients...")
         for _ in range(count):
@@ -221,5 +221,5 @@ class BrazilianPatientSimulator:
         return {
             'patients_added': self.patients_added,
             'simulation_running': self.running,
-            'arrival_interval': self.arrival_interval
+            'arrival_interval': self.arrival_interval  # in seconds
         }

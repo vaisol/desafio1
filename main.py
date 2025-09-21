@@ -60,7 +60,7 @@ def setup_brazilian_healthcare_facility():
         exam_name = EXAM_NAMES.get(room.exam_types[0], "Exame")
         duration = EXAM_DURATIONS.get(room.exam_types[0], 15)
         staff_name = room.assigned_staff.name if room.assigned_staff else "Sem profissional"
-        print(f"   {room.room_id}: {exam_name} ({duration}min) - {staff_name}")
+        print(f"   {room.room_id}: {exam_name} ({duration}seg) - {staff_name}")
     
     return queue_manager
 
@@ -148,7 +148,7 @@ class BrazilianHealthcareApplication:
                             wait_time = queue.get_estimated_wait_time()
                             ready = sum(1 for p in queue.patients if p.has_completed_prerequisites())
                             exam_name = EXAM_NAMES.get(queue.exam_types[0], "Exame")[:15]
-                            print(f"     {exam_name}: {len(queue.patients)} total, {ready} prontos, {wait_time:.0f}min espera")
+                            print(f"     {exam_name}: {len(queue.patients)} total, {ready} prontos, {wait_time:.0f}seg espera")
                     
                     last_report = current_time
                 
@@ -216,7 +216,7 @@ class BrazilianHealthcareApplication:
         total_wait_time = sum(queue.get_estimated_wait_time() 
                              for queue in self.queue_manager.exam_queues.values())
         avg_wait_time = total_wait_time / len(self.queue_manager.exam_queues) if self.queue_manager.exam_queues else 0
-        print(f"Tempo Médio de Espera: {avg_wait_time:.1f} minutos")
+        print(f"Tempo Médio de Espera: {avg_wait_time:.1f} segundos")
         
         # Smart distribution effectiveness
         queue_loads = [len(queue.patients) for queue in self.queue_manager.exam_queues.values()]

@@ -32,7 +32,8 @@ COLORS = {
     'dark': (52, 58, 64),
     'nurse': (138, 43, 226),
     'md': (30, 144, 255),
-    'technician': (255, 140, 0)
+    'technician': (255, 140, 0),
+    'manual': (255, 165, 0)  # Bright orange for manually added patients
 }
 
 EXAM_COLORS = {
@@ -99,28 +100,69 @@ class SmartQueueDistributor:
     
     def find_best_queue_for_patient(self, patient: Patient) -> Optional[str]:
         """Find queue with shortest wait time for patient's exam type"""
+        print(f"🔍 Find best queue for patient: {patient.name} (ID: {patient.patient_id}) with exam: {patient.exam_type}")
         compatible_queues = []
-        
+
         for queue_id, queue in self.exam_queues.items():
+            print(f"  - Checking queue: {queue_id}, exam_types: {queue.exam_types}")
             if patient.exam_type in queue.exam_types:
                 wait_time = queue.get_estimated_wait_time()
                 compatible_queues.append((queue_id, wait_time))
-        
+                print(f"    ✅ Compatible! Wait time: {wait_time}")
+
         if not compatible_queues:
+            print(f"❌ No compatible queues found for exam type: {patient.exam_type}")
             return None
-        
+
         # Sort by wait time (shortest first)
         compatible_queues.sort(key=lambda x: x[1])
+        print(f"📋 Compatible queues: {compatible_queues}")
         return compatible_queues[0][0]
     
     def assign_patient_to_best_queue(self, patient: Patient) -> bool:
         """Assign patient to the queue with shortest wait time"""
-        best_queue_id = self.find_best_queue_for_patient(patient)
-        
-        if best_queue_id and best_queue_id in self.exam_queues:
-            return self.exam_queues[best_queue_id].add_patient(patient)
-        
-        return False
+        try:
+            print(f"🔍 Assign patient to best queue: {patient.name} (ID: {patient.patient_id}) for exam: {patient.exam_type}")
+            print(f"🔍 Available queues: {list(self.exam_queues.keys())}")
+            print(f"🔍 Queue details:")
+
+            for queue_id, queue in self.exam_queues.items():
+                print(f"   - {queue_id}: {queue.exam_types} (patients: {len(queue.patients)})")
+
+            best_queue_id = self.find_best_queue_for_patient(patient)
+            print(f"📋 Best queue found: {best_queue_id}")
+
+            if best_queue_id and best_queue_id in self.exam_queues:
+                queue = self.exam_queues[best_queue_id]
+                print(f"📋 Target queue exam_types: {queue.exam_types}")
+                print(f"📋 Patient exam_type: {patient.exam_type}")
+                print(f"📋 Queue capacity: {len(queue.patients)}/{queue.max_capacity}")
+
+                # Double-check compatibility
+                if patient.exam_type not in queue.exam_types:
+                    print(f"❌ Patient exam_type {patient.exam_type} not compatible with queue {queue.exam_types}")
+                    return False
+
+                result = queue.add_patient(patient)
+                print(f"✅ Queue add result: {result}")
+                if result:
+                    print(f"✅ Patient successfully added to queue {best_queue_id}")
+                else:
+                    print(f"❌ Failed to add patient to queue {best_queue_id}")
+                return result
+            else:
+                print(f"❌ No suitable queue found")
+                print(f"❌ Available queue exam_types:")
+                for queue_id, queue in self.exam_queues.items():
+                    print(f"   - {queue_id}: {queue.exam_types}")
+                return False
+
+        except Exception as e:
+            print(f"❌ Exception in assign_patient_to_best_queue: {e}")
+            print(f"❌ Patient details: name={patient.name}, exam_type={patient.exam_type}, exams_list={patient.exams_list}")
+            import traceback
+            print(f"❌ Traceback: {traceback.format_exc()}")
+            return False
 
 
 class BrazilianHealthcarePygameDisplay:
@@ -140,6 +182,7 @@ class BrazilianHealthcarePygameDisplay:
         # Fonts
         self.font = pygame.font.Font(None, 18)
         self.small_font = pygame.font.Font(None, 14)
+        self.micro_font = pygame.font.Font(None, 12)
         self.title_font = pygame.font.Font(None, 24)
         self.large_font = pygame.font.Font(None, 32)
         
@@ -226,7 +269,7 @@ class BrazilianHealthcarePygameDisplay:
                 staff_text = self.small_font.render(f"{staff.name}", True, COLORS['light'])
                 self.screen.blit(staff_text, (room_rect.x + 5, room_rect.y + 40))
                 
-                status = "OCUPADO" if not staff.is_available else "LIVRE"
+                status = "OCUPADO" if room.is_occupied else "LIVRE"
                 status_text = self.small_font.render(status, True, COLORS['light'])
                 self.screen.blit(status_text, (room_rect.x + 5, room_rect.y + 55))
             
@@ -237,8 +280,11 @@ class BrazilianHealthcarePygameDisplay:
                 self.screen.blit(patient_text, (room_rect.x + 120, room_rect.y + 25))
                 
                 if room.service_end_time:
-                    remaining = (room.service_end_time - datetime.now()).total_seconds() / 60
-                    time_text = self.small_font.render(f"{remaining:.0f}min", True, COLORS['light'])
+                    remaining = (room.service_end_time - datetime.now()).total_seconds()
+                    # Don't show negative values
+                    if remaining <= 0:
+                        remaining = 0
+                    time_text = self.small_font.render(f"{remaining:.0f}seg", True, COLORS['light'])
                     self.screen.blit(time_text, (room_rect.x + 120, room_rect.y + 40))
     
     def draw_queues_panel(self):
@@ -280,8 +326,7 @@ class BrazilianHealthcarePygameDisplay:
                 
                 # Wait time
                 wait_time = queue.get_estimated_wait_time()
-                wait_text = self.small_font.render(f"Tempo estimado: {wait_time:.0f}min", 
-                                                  True, COLORS['info'])
+                wait_text = self.small_font.render(f"Tempo estimado: {wait_time:.0f}seg", True, COLORS['info'])
                 self.screen.blit(wait_text, (queue_rect.x + 5, queue_rect.y + 25))
             
             # Draw patients as human avatars
@@ -295,31 +340,40 @@ class BrazilianHealthcarePygameDisplay:
                 avatar_x = queue_rect.x + 10 + avatar_col * (avatar_size + 10) + avatar_size // 2
                 avatar_y = queue_rect.y + 50 + avatar_row * (avatar_size + 13) + avatar_size // 2
                 
-                # Avatar color based on exam type
-                avatar_color = EXAM_COLORS.get(patient.exam_type, COLORS['info'])
+                # Avatar color based on exam type or manual status
+                if patient.is_manual:
+                    avatar_color = COLORS['manual']  # Bright orange for manually added patients
+                else:
+                    avatar_color = EXAM_COLORS.get(patient.exam_type, COLORS['info'])
 
                 # Individual wait time based on queue position
                 patient_position = j + 1  # Position in queue (1-based)
                 estimated_wait = queue.get_individual_wait_time(patient.patient_id)
 
                 # Check for animation trigger
-                should_animate = (j == 0 and estimated_wait <= 2)
+                should_animate = (j == 0 and estimated_wait <= 15)
 
                 # Draw human avatar
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size,
                                 avatar_color, patient.priority_level, animate=should_animate)
-                
+
+                # Draw patient ID/name label
+                patient_label = patient.name if patient.name else patient.patient_id
+                label_text = self.micro_font.render(patient_label, True, COLORS['dark'])
+                label_rect = label_text.get_rect(center=(avatar_x, avatar_y + avatar_size // 2))
+                self.screen.blit(label_text, label_rect)
+
                 # For first patient, show countdown with special formatting
                 if patient_position == 1 and queue.first_patient_service_start:
                     # Show countdown in green with special indicator
-                    wait_text = self.small_font.render(f"⏱{estimated_wait:.0f}m", True, COLORS['success'])
+                    wait_text = self.small_font.render(f"⏱{estimated_wait:.0f}s", True, COLORS['success'])
                 elif patient_position == 1:
                     # First patient but service not started yet
-                    wait_text = self.small_font.render(f"▶{estimated_wait:.0f}m", True, COLORS['warning'])
+                    wait_text = self.small_font.render(f"▶{estimated_wait:.0f}s", True, COLORS['warning'])
                 else:
                     # Other patients show cumulative wait time
-                    wait_text = self.small_font.render(f"{estimated_wait:.0f}m", True, COLORS['info'])
-                
+                    wait_text = self.small_font.render(f"{estimated_wait:.0f}s", True, COLORS['info'])
+
                 wait_rect = wait_text.get_rect(center=(avatar_x, avatar_y + avatar_size + 13))
                 self.screen.blit(wait_text, wait_rect)
                 
@@ -385,8 +439,8 @@ class BrazilianHealthcarePygameDisplay:
                 else:
                     # Move to next element (wrap around at the end)
                     self.focused_element_index = (self.focused_element_index + 1) % 16
-            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
-                # Handle actions for focused element
+            elif event.key in [pygame.K_RETURN]:
+                # Handle actions for focused element (only Enter, not Space)
                 if self.focused_element_index >= 4 and self.focused_element_index <= 13:
                     # Toggle checkbox
                     checkbox_index = self.focused_element_index - 4
@@ -400,12 +454,15 @@ class BrazilianHealthcarePygameDisplay:
                     self.reset_form_state()
 
             elif self.focused_element_index >= 0 and self.focused_element_index <= 3:
-                # Handle text input for input fields
+                # Handle text input for input fields (including space)
                 input_index = self.focused_element_index
                 active_key = list(self.form_data.keys())[input_index]
 
                 if event.key == pygame.K_BACKSPACE:
                     self.form_data[active_key] = self.form_data[active_key][:-1]
+                elif event.key == pygame.K_SPACE:
+                    # Explicitly handle space key for text input
+                    self.form_data[active_key] += ' '
                 else:
                     self.form_data[active_key] += event.unicode
 
@@ -434,7 +491,8 @@ class BrazilianHealthcarePygameDisplay:
             age=age,
             role=form_data["Função"],
             exams_list=selected_exams,
-            exam_type=selected_exams[0]  # Set the first exam as the current one
+            exam_type=selected_exams[0],  # Set the first exam as the current one
+            is_manual=True  # Mark as manually added via form
         )
 
         self.queue_manager.add_patient(patient)
@@ -621,23 +679,98 @@ class BrazilianHealthcareQueueManager:
         with self._lock:
             self.exam_rooms[room.room_id] = room
             self.distributor.add_exam_room(room)
-            
+
             if room.assigned_staff:
                 self.staff[room.assigned_staff.staff_id] = room.assigned_staff
-    
+
     def add_exam_queue(self, queue: ExamQueue):
         """Add exam queue"""
         with self._lock:
             self.exam_queues[queue.queue_id] = queue
             self.distributor.add_exam_queue(queue)
     
+    def find_next_exam_with_shortest_wait(self, exam_types: List[ExamType]) -> ExamType:
+        """Find the exam with shortest waiting time from the list"""
+        if not exam_types:
+            raise ValueError("No exam types provided")
+
+        print(f"🔍 Finding next exam with shortest wait from: {exam_types}")
+
+        # Get wait times for each exam type
+        exam_wait_times = []
+        for exam_type in exam_types:
+            wait_time = self.get_wait_time_for_exam(exam_type)
+            exam_wait_times.append((exam_type, wait_time))
+            print(f"  - {exam_type}: {wait_time:.1f}s wait")
+
+        # Sort by wait time (shortest first)
+        exam_wait_times.sort(key=lambda x: x[1])
+        best_exam, best_wait_time = exam_wait_times[0]
+
+        print(f"📋 Best exam: {best_exam} with {best_wait_time:.1f}s wait")
+        return best_exam
+
+    def get_wait_time_for_exam(self, exam_type: ExamType) -> float:
+        """Get estimated wait time for a specific exam type"""
+        # Find compatible queues for this exam type
+        compatible_queues = []
+        for queue_id, queue in self.exam_queues.items():
+            if exam_type in queue.exam_types:
+                compatible_queues.append((queue_id, queue))
+
+        if not compatible_queues:
+            print(f"⚠️ No compatible queues found for exam type: {exam_type}")
+            return float('inf')  # Very high wait time if no queue available
+
+        # Return the minimum wait time among compatible queues
+        min_wait_time = min(queue.get_estimated_wait_time() for _, queue in compatible_queues)
+        return min_wait_time
+    
     def add_patient(self, patient: Patient) -> bool:
         """Add patient using smart queue distribution"""
-        with self._lock:
-            success = self.distributor.assign_patient_to_best_queue(patient)
-            if success:
-                self.patient_history.append(patient)
-            return success
+        try:
+            with self._lock:
+                print(f"🔍 Add patient called for: {patient.name} (ID: {patient.patient_id}) with exam: {patient.exam_type}")
+                print(f"📋 Patient exams_list: {patient.exams_list}")
+
+                # Check if patient is already in history
+                existing_patient = None
+                for p in self.patient_history:
+                    if p.patient_id == patient.patient_id:
+                        existing_patient = p
+                        print(f"⚠️ Patient {patient.patient_id} already exists in history")
+                        break
+
+                if existing_patient:
+                    print(f"⚠️ Updating existing patient instead of adding duplicate")
+                    # Update existing patient instead of adding duplicate
+                    existing_patient.exam_type = patient.exam_type
+                    existing_patient.exams_list = patient.exams_list.copy()
+                    existing_patient.status = patient.status
+                    patient = existing_patient
+                    print(f"✅ Patient {patient.patient_id} updated with new exam_type: {patient.exam_type}")
+
+                success = self.distributor.assign_patient_to_best_queue(patient)
+                print(f"✅ Add patient result: {success}")
+
+                if success:
+                    # Only add to history if not already there
+                    if not existing_patient:
+                        self.patient_history.append(patient)
+                        print(f"📝 Patient added to history")
+                    else:
+                        print(f"📝 Patient updated in history")
+                else:
+                    print(f"❌ Failed to add patient to any queue")
+                    print(f"❌ Available queues: {list(self.exam_queues.keys())}")
+                    for queue_id, queue in self.exam_queues.items():
+                        print(f"   - {queue_id}: {queue.exam_types} (patients: {len(queue.patients)})")
+                return success
+
+        except Exception as e:
+            print(f"❌ Exception in add_patient: {e}")
+            print(f"❌ Patient details: name={patient.name}, exam_type={patient.exam_type}, exams_list={patient.exams_list}")
+            return False
     
     def reset_system(self):
         """Reset all queues and patient data."""
@@ -706,7 +839,7 @@ class BrazilianHealthcareQueueManager:
             source_queue.remove_patient(next_patient.patient_id)
             room.is_occupied = True
             room.current_patient = next_patient.patient_id
-            room.service_end_time = datetime.now() + timedelta(minutes=next_patient.estimated_duration)
+            room.service_end_time = datetime.now() + timedelta(seconds=next_patient.estimated_duration)
             
             # Update staff
             room.assigned_staff.is_available = False
@@ -727,50 +860,94 @@ class BrazilianHealthcareQueueManager:
     
     def complete_service(self, patient_id: str) -> bool:
         """Complete service for patient"""
-        with self._lock:
-            if patient_id not in self.active_patients:
-                return False
-            
-            service_info = self.active_patients[patient_id]
-            room_id = service_info['room_id']
-            room = self.exam_rooms[room_id]
-            
-            # Free room and staff
-            room.is_occupied = False
-            room.current_patient = None
-            room.service_end_time = None
-            
-            if room.assigned_staff:
-                room.assigned_staff.is_available = True
-                room.assigned_staff.current_patient = None
-                room.assigned_staff.service_end_time = None
-            
-            # Update patient
-            patient_to_update = None
-            for p in self.patient_history:
-                if p.patient_id == patient_id:
-                    patient_to_update = p
-                    break
-            
-            if patient_to_update:
-                # Remove completed exam from list
-                if patient_to_update.exam_type in patient_to_update.exams_list:
-                    patient_to_update.exams_list.remove(patient_to_update.exam_type)
+        try:
+            with self._lock:
+                print(f"🔍 Complete service called for patient: {patient_id}")
+                if patient_id not in self.active_patients:
+                    print(f"❌ Patient {patient_id} not in active_patients")
+                    return False
 
-                # Check for next exam
-                if patient_to_update.exams_list:
-                    # Re-queue for the next exam
-                    patient_to_update.exam_type = patient_to_update.exams_list[0]
-                    patient_to_update.status = ServiceStatus.WAITING
-                    self.add_patient(patient_to_update)
-                    print(f"🔄 Paciente {patient_id} re-enfileirado para próximo exame: {patient_to_update.exam_name}")
+                service_info = self.active_patients[patient_id]
+                room_id = service_info['room_id']
+                room = self.exam_rooms[room_id]
+
+                # Free room and staff
+                room.is_occupied = False
+                room.current_patient = None
+                room.service_end_time = None
+
+                if room.assigned_staff:
+                    room.assigned_staff.is_available = True
+                    room.assigned_staff.current_patient = None
+                    room.assigned_staff.service_end_time = None
+
+                # Update patient
+                patient_to_update = None
+                print(f"📋 Searching for patient {patient_id} in patient_history (length: {len(self.patient_history)})")
+                for p in self.patient_history:
+                    print(f"  - Checking patient: {p.patient_id}, name: {p.name}")
+                    if p.patient_id == patient_id:
+                        patient_to_update = p
+                        print(f"  ✅ Found patient: {patient_to_update.name}")
+                        break
+
+                if patient_to_update:
+                    print(f"📝 Found patient in history: {patient_to_update.name}, current exam: {patient_to_update.exam_type}")
+                    print(f"📋 Patient exams_list before removal: {patient_to_update.exams_list}")
+                    print(f"📋 Patient exams_completed_list before: {patient_to_update.exams_completed_list}")
+
+                    # Move completed exam from exams_list to exams_completed_list
+                    if patient_to_update.exam_type and patient_to_update.exam_type in patient_to_update.exams_list:
+                        # Add to completed list
+                        patient_to_update.exams_completed_list.append(patient_to_update.exam_type)
+                        print(f"✅ Added completed exam to list: {patient_to_update.exam_type}")
+
+                        # Remove from exams_list
+                        patient_to_update.exams_list.remove(patient_to_update.exam_type)
+                        print(f"✅ Removed completed exam from list: {patient_to_update.exam_type}")
+                        print(f"📋 Patient exams_list after removal: {patient_to_update.exams_list}")
+                        print(f"📋 Patient exams_completed_list after: {patient_to_update.exams_completed_list}")
+
+                    # Check for next exam with shortest waiting time
+                    if patient_to_update.exams_list:
+                        try:
+                            # Find the exam with shortest waiting time
+                            next_exam_type = self.find_next_exam_with_shortest_wait(patient_to_update.exams_list)
+                            print(f"🔄 Next exam with shortest wait: {next_exam_type}")
+
+                            # Update patient for next exam
+                            patient_to_update.exam_type = next_exam_type
+                            patient_to_update.status = ServiceStatus.WAITING
+                            print(f"🔄 Setting patient exam_type to: {patient_to_update.exam_type}")
+
+                            # Re-queue patient for next exam
+                            success = self.add_patient(patient_to_update)
+                            print(f"🔄 Add patient result: {success}")
+                            if success:
+                                print(f"🔄 Paciente {patient_id} re-enfileirado para próximo exame: {patient_to_update.exam_name}")
+                            else:
+                                print(f"❌ Failed to re-queue patient {patient_id}")
+                                print(f"❌ Patient details: name={patient_to_update.name}, exam_type={patient_to_update.exam_type}")
+                        except Exception as requeue_error:
+                            print(f"❌ Exception during re-queueing: {requeue_error}")
+                            print(f"❌ Patient: {patient_to_update.name}, exam_type: {patient_to_update.exam_type}")
+                    else:
+                        # All exams completed
+                        patient_to_update.status = ServiceStatus.COMPLETED
+                        print(f"✅ Todos os exames concluídos para o paciente {patient_id}")
+                        print(f"📋 Final exams_completed_list: {patient_to_update.exams_completed_list}")
                 else:
-                    # All exams completed
-                    patient_to_update.status = ServiceStatus.COMPLETED
-                    print(f"✅ Todos os exames concluídos para o paciente {patient_id}")
+                    print(f"❌ Patient {patient_id} not found in patient_history")
+                    print(f"📋 Active patients: {list(self.active_patients.keys())}")
+                    print(f"📋 Patient history IDs: {[p.patient_id for p in self.patient_history]}")
 
-            del self.active_patients[patient_id]
-            return True
+                del self.active_patients[patient_id]
+                return True
+
+        except Exception as e:
+            print(f"❌ Exception in complete_service: {e}")
+            print(f"❌ Patient ID: {patient_id}")
+            return False
     
     def start_monitoring(self):
         """Start background monitoring"""
@@ -804,7 +981,12 @@ class BrazilianHealthcareQueueManager:
                 # Check for completed services
                 for patient_id, service_info in list(self.active_patients.items()):
                     if service_info['estimated_end'] <= current_time:
+                        print(f"🔍 Complete service called for patient: {patient_id}")
                         self.complete_service(patient_id)
+                    else:
+                        # Debug: show remaining time for patients still in service
+                        remaining = (service_info['estimated_end'] - current_time).total_seconds()
+                        print(f"⏳ Patient {patient_id} still in service, {remaining:.1f}s remaining")
                 
                 # Try to process next patients
                 processed_count = 0
