@@ -48,48 +48,8 @@ EXAM_COLORS = {
 }
 
 
-AVATAR_IMAGE = None
-
-
-def _draw_fallback_avatar(surface, x, y, size, color, priority=1):
-    """Draw a fallback avatar with a priority-colored background."""
-    # Determine background color based on priority, consistent with the main function
-    background_color = None
-    if priority >= 5:
-        background_color = COLORS['light']
-    elif priority == 4:
-        background_color = COLORS['danger']
-    elif priority == 3:
-        background_color = COLORS['warning']
-    else:  # Priority 1 and 2
-        background_color = COLORS['success']
-
-    avatar_rect = pygame.Rect(x - size // 2, y - size // 2, size, size)
-
-    # Draw the background color
-    if background_color:
-        pygame.draw.rect(surface, background_color, avatar_rect, border_radius=8)
-
-    # Draw a placeholder "P" to indicate a missing image but maintain visualization
-    font = pygame.font.Font(None, int(size * 0.8))
-    text = font.render("P", True, COLORS['dark'])
-    text_rect = text.get_rect(center=avatar_rect.center)
-    surface.blit(text, text_rect)
-
-
-def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
-    """Draw a human avatar from an image with a priority-colored background."""
-    global AVATAR_IMAGE
-
-    if AVATAR_IMAGE is None:
-        try:
-            AVATAR_IMAGE = pygame.image.load("avatar1.png").convert_alpha()
-        except pygame.error:
-            AVATAR_IMAGE = False
-
-    if AVATAR_IMAGE is False:
-        _draw_fallback_avatar(surface, x, y, size, color, priority)
-        return
+def draw_human_avatar(surface, x, y, size, priority=1, animate=False):
+    """Draw a stylized human avatar with a priority-colored background."""
 
     # Determine background color based on priority
     background_color = None
@@ -104,19 +64,41 @@ def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
 
     avatar_rect = pygame.Rect(x - size // 2, y - size // 2, size, size)
 
-    # Draw the background color
-    if background_color:
-        pygame.draw.rect(surface, background_color, avatar_rect, border_radius=8)
+    # Define avatar properties
+    avatar_color = COLORS['dark']
+    head_radius = int(size * 0.2)
+    head_center = (x, y - int(size * 0.15))
+    body_width = int(size * 0.6)
+    body_height = int(size * 0.4)
+    body_rect = pygame.Rect(x - body_width // 2, y + int(size*0.05), body_width, body_height)
 
-    # Scale and draw the avatar image
-    scaled_avatar = pygame.transform.scale(AVATAR_IMAGE, (size, size))
-
+    # Animation (if triggered)
     if animate:
-        # Simple backflip animation: flip vertically every half-second
-        if int(time.time() * 2) % 2 == 1:
-            scaled_avatar = pygame.transform.flip(scaled_avatar, False, True)
+        # Simple rotation animation for flair
+        angle = (time.time() * 360) % 360
 
-    surface.blit(scaled_avatar, avatar_rect)
+        # Create a separate surface for the avatar to rotate
+        avatar_surface = pygame.Surface((size, size), pygame.SRCALPHA)
+
+        # Draw background and avatar on the separate surface
+        if background_color:
+            pygame.draw.rect(avatar_surface, background_color, (0, 0, size, size), border_radius=int(size * 0.2))
+
+        pygame.draw.circle(avatar_surface, avatar_color, (size//2, size//2 - int(size * 0.15)), head_radius)
+        body_rect_local = pygame.Rect(size//2 - body_width//2, size//2 + int(size*0.05), body_width, body_height)
+        pygame.draw.rect(avatar_surface, avatar_color, body_rect_local, border_radius=int(size * 0.1))
+
+        # Rotate the surface and blit it
+        rotated_surface = pygame.transform.rotate(avatar_surface, angle)
+        rotated_rect = rotated_surface.get_rect(center=(x, y))
+        surface.blit(rotated_surface, rotated_rect)
+    else:
+        # Draw the static avatar directly on the main surface
+        if background_color:
+            pygame.draw.rect(surface, background_color, avatar_rect, border_radius=int(size * 0.2))
+
+        pygame.draw.circle(surface, avatar_color, head_center, head_radius)
+        pygame.draw.rect(surface, avatar_color, body_rect, border_radius=int(size * 0.1))
 
 
 class SmartQueueDistributor:
@@ -343,7 +325,7 @@ class BrazilianHealthcarePygameDisplay:
 
                 # Draw human avatar
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size, 
-                                avatar_color, patient.priority_level, animate=should_animate)
+                                patient.priority_level, animate=should_animate)
                 
                 # Patient position and ID below avatar
                 position_text = f"#{j+1}"
@@ -369,13 +351,6 @@ class BrazilianHealthcarePygameDisplay:
                 wait_rect = wait_text.get_rect(center=(avatar_x, avatar_y + avatar_size + 15))
                 self.screen.blit(wait_text, wait_rect)
                 
-                # Prerequisites indicator
-                if not patient.has_completed_prerequisites():
-                    pygame.draw.circle(self.screen, COLORS['warning'], 
-                                     (avatar_x + avatar_size//3, avatar_y - avatar_size//3), 6)
-                    warning_text = self.small_font.render("!", True, COLORS['dark'])
-                    self.screen.blit(warning_text, (avatar_x + avatar_size//3 - 3, 
-                                                   avatar_y - avatar_size//3 - 6))
     
     def handle_events(self):
         """Handle pygame events, including form interaction."""
@@ -555,22 +530,21 @@ class BrazilianHealthcarePygameDisplay:
         self.screen.blit(cancel_text, (self.form_cancel_button.x + 25, self.form_cancel_button.y + 12))
     
     def draw_buttons(self):
-        """Draw control buttons if simulation is not active."""
-        if not self.simulator.running:
-            # Add Patient Button
-            pygame.draw.rect(self.screen, COLORS['primary'], self.add_patient_button, border_radius=5)
-            add_text = self.font.render("Add Patient", True, COLORS['light'])
-            self.screen.blit(add_text, (self.add_patient_button.x + 10, self.add_patient_button.y + 12))
+        """Draw control buttons."""
+        # Add Patient Button
+        pygame.draw.rect(self.screen, COLORS['primary'], self.add_patient_button, border_radius=5)
+        add_text = self.font.render("Add Patient", True, COLORS['light'])
+        self.screen.blit(add_text, (self.add_patient_button.x + 10, self.add_patient_button.y + 12))
 
-            # Simulate Button
-            pygame.draw.rect(self.screen, COLORS['success'], self.simulate_button, border_radius=5)
-            sim_text = self.font.render("Simulate", True, COLORS['light'])
-            self.screen.blit(sim_text, (self.simulate_button.x + 20, self.simulate_button.y + 12))
+        # Simulate Button
+        pygame.draw.rect(self.screen, COLORS['success'], self.simulate_button, border_radius=5)
+        sim_text = self.font.render("Simulate", True, COLORS['light'])
+        self.screen.blit(sim_text, (self.simulate_button.x + 20, self.simulate_button.y + 12))
 
-            # Reset Button
-            pygame.draw.rect(self.screen, COLORS['danger'], self.reset_button, border_radius=5)
-            reset_text = self.font.render("R", True, COLORS['light'])
-            self.screen.blit(reset_text, (self.reset_button.x + 15, self.reset_button.y + 12))
+        # Reset Button
+        pygame.draw.rect(self.screen, COLORS['danger'], self.reset_button, border_radius=5)
+        reset_text = self.font.render("R", True, COLORS['light'])
+        self.screen.blit(reset_text, (self.reset_button.x + 15, self.reset_button.y + 12))
 
     def run(self):
         """Main display loop"""
