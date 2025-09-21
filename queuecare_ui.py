@@ -49,10 +49,10 @@ EXAM_COLORS = {
 }
 
 
-def draw_human_avatar(surface, x, y, size, priority=1, animate=False):
+def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
     """Draw a stylized human avatar with a priority-colored background."""
 
-    # Determine background color based on priority
+    # 1. Determine background color based on priority
     background_color = None
     if priority >= 5:
         background_color = COLORS['light']
@@ -65,41 +65,21 @@ def draw_human_avatar(surface, x, y, size, priority=1, animate=False):
 
     avatar_rect = pygame.Rect(x - size // 2, y - size // 2, size, size)
 
-    # Define avatar properties
-    avatar_color = COLORS['dark']
+    # 2. Draw the background color
+    if background_color:
+        pygame.draw.rect(surface, background_color, avatar_rect, border_radius=int(size * 0.2))
+
+    # 3. Draw the stylized avatar itself using the provided color
+    # Head
     head_radius = int(size * 0.2)
     head_center = (x, y - int(size * 0.15))
+    pygame.draw.circle(surface, color, head_center, head_radius)
+
+    # Body
     body_width = int(size * 0.6)
     body_height = int(size * 0.4)
     body_rect = pygame.Rect(x - body_width // 2, y + int(size*0.05), body_width, body_height)
-
-    # Animation (if triggered)
-    if animate:
-        # Simple rotation animation for flair
-        angle = (time.time() * 360) % 360
-
-        # Create a separate surface for the avatar to rotate
-        avatar_surface = pygame.Surface((size, size), pygame.SRCALPHA)
-
-        # Draw background and avatar on the separate surface
-        if background_color:
-            pygame.draw.rect(avatar_surface, background_color, (0, 0, size, size), border_radius=int(size * 0.2))
-
-        pygame.draw.circle(avatar_surface, avatar_color, (size//2, size//2 - int(size * 0.15)), head_radius)
-        body_rect_local = pygame.Rect(size//2 - body_width//2, size//2 + int(size*0.05), body_width, body_height)
-        pygame.draw.rect(avatar_surface, avatar_color, body_rect_local, border_radius=int(size * 0.1))
-
-        # Rotate the surface and blit it
-        rotated_surface = pygame.transform.rotate(avatar_surface, angle)
-        rotated_rect = rotated_surface.get_rect(center=(x, y))
-        surface.blit(rotated_surface, rotated_rect)
-    else:
-        # Draw the static avatar directly on the main surface
-        if background_color:
-            pygame.draw.rect(surface, background_color, avatar_rect, border_radius=int(size * 0.2))
-
-        pygame.draw.circle(surface, avatar_color, head_center, head_radius)
-        pygame.draw.rect(surface, avatar_color, body_rect, border_radius=int(size * 0.1))
+    pygame.draw.rect(surface, color, body_rect, border_radius=int(size * 0.1))
 
 
 class SmartQueueDistributor:
@@ -326,7 +306,7 @@ class BrazilianHealthcarePygameDisplay:
 
                 # Draw human avatar
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size, 
-                                patient.priority_level, animate=should_animate)
+                                avatar_color, patient.priority_level, animate=should_animate)
                 
                 # Patient position and ID below avatar
                 position_text = f"#{j+1}"
