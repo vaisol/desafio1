@@ -406,9 +406,16 @@ class BrazilianHealthcarePygameDisplay:
                     self.form_data[active_key] += event.unicode
 
     def submit_patient_form(self):
-        """Create Patient objects from form data and add them to the queue."""
+        """Create a single Patient object with a list of exams and add to the queue."""
         print("Submitting form...")
         form_data = self.form_data
+
+        selected_exams = [exam for exam, checked in self.form_checked_exams.items() if checked]
+
+        if not selected_exams:
+            print("Warning: No exams selected.")
+            self.reset_form_state()
+            return
 
         try:
             age = int(form_data["Idade"]) if form_data["Idade"].isdigit() else None
@@ -416,19 +423,18 @@ class BrazilianHealthcarePygameDisplay:
             age = None
             print("Warning: Invalid age provided.")
 
-        # Create a patient for each selected exam
-        for exam_type, is_checked in self.form_checked_exams.items():
-            if is_checked:
-                patient = Patient(
-                    name=form_data["Nome"],
-                    company=form_data["Empresa"],
-                    age=age,
-                    role=form_data["Função"],
-                    exam_type=exam_type
-                    # Other fields like priority will be set to default
-                )
-                self.queue_manager.add_patient(patient)
-                print(f"  + Added patient for exam: {exam_type.name}")
+        # Create a single patient with a list of exams
+        patient = Patient(
+            name=form_data["Nome"],
+            company=form_data["Empresa"],
+            age=age,
+            role=form_data["Função"],
+            exams_list=selected_exams,
+            exam_type=selected_exams[0]  # Set the first exam as the current one
+        )
+
+        self.queue_manager.add_patient(patient)
+        print(f"  + Added patient {patient.name} with {len(selected_exams)} exams.")
 
         self.reset_form_state()
 
@@ -711,11 +717,29 @@ class BrazilianHealthcareQueueManager:
                 room.assigned_staff.service_end_time = None
             
             # Update patient
-            for patient in self.patient_history:
-                if patient.patient_id == patient_id:
-                    patient.status = ServiceStatus.COMPLETED
+            patient_to_update = None
+            for p in self.patient_history:
+                if p.patient_id == patient_id:
+                    patient_to_update = p
                     break
             
+            if patient_to_update:
+                # Remove completed exam from list
+                if patient_to_update.exam_type in patient_to_update.exams_list:
+                    patient_to_update.exams_list.remove(patient_to_update.exam_type)
+
+                # Check for next exam
+                if patient_to_update.exams_list:
+                    # Re-queue for the next exam
+                    patient_to_update.exam_type = patient_to_update.exams_list[0]
+                    patient_to_update.status = ServiceStatus.WAITING
+                    self.add_patient(patient_to_update)
+                    print(f"🔄 Paciente {patient_id} re-enfileirado para próximo exame: {patient_to_update.exam_name}")
+                else:
+                    # All exams completed
+                    patient_to_update.status = ServiceStatus.COMPLETED
+                    print(f"✅ Todos os exames concluídos para o paciente {patient_id}")
+
             del self.active_patients[patient_id]
             return True
     

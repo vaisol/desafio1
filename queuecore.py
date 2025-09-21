@@ -93,7 +93,8 @@ class Patient:
     age: Optional[int] = None
     role: Optional[str] = None
     arrival_time: datetime = field(default_factory=datetime.now)
-    exam_type: ExamType = ExamType.CONSULTA_OCUPACIONAL
+    exams_list: List[ExamType] = field(default_factory=list)
+    exam_type: Optional[ExamType] = None  # The current exam being processed
     priority_level: int = 1  # 1-5
     status: ServiceStatus = ServiceStatus.WAITING
     appointment_time: Optional[datetime] = None
@@ -249,7 +250,10 @@ class ExamQueue:
 
 def create_sample_patient(exam_type: ExamType) -> Patient:
     """Create sample patient with realistic prerequisites"""
-    patient = Patient(exam_type=exam_type)
+    patient = Patient(
+        exams_list=[exam_type],
+        exam_type=exam_type
+    )
     
     # Add prerequisites based on exam type
     if exam_type == ExamType.EXAMES_LABORATORIAIS:
