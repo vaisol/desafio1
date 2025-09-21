@@ -71,6 +71,7 @@ class BrazilianHealthcareApplication:
     def __init__(self):
         self.queue_manager = setup_brazilian_healthcare_facility()
         self.simulator = BrazilianPatientSimulator(self.queue_manager)
+        self.queue_manager.simulator = self.simulator  # Set circular reference
         self.display = None
         
     def run(self, duration_minutes: int = 15):

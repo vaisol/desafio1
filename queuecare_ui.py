@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import math
+import queue
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
@@ -171,10 +172,10 @@ class BrazilianHealthcarePygameDisplay:
         self.sidebar_width = 300
         self.queue_panel_width = (width - self.sidebar_width) // 2
 
-        # Buttons
-        self.add_patient_button = pygame.Rect(self.width - 290, self.height - 60, 120, 40)
-        self.simulate_button = pygame.Rect(self.width - 160, self.height - 60, 100, 40)
-        self.reset_button = pygame.Rect(self.width - 50, self.height - 60, 40, 40)
+        # Buttons (shifted left by 302px, approx. 8cm)
+        self.add_patient_button = pygame.Rect(self.width - 290 - 302, self.height - 60, 120, 40)
+        self.simulate_button = pygame.Rect(self.width - 160 - 302, self.height - 60, 100, 40)
+        self.reset_button = pygame.Rect(self.width - 50 - 302, self.height - 60, 40, 40)
 
         # Form state
         self.form_active = False
@@ -367,13 +368,13 @@ class BrazilianHealthcarePygameDisplay:
                         self.running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     if self.simulate_button.collidepoint(event.pos):
-                        self.simulator.simulate_patient_burst()
+                        self.queue_manager.action_queue.put('simulate_burst')
+                    elif self.reset_button.collidepoint(event.pos):
+                        self.queue_manager.action_queue.put('reset_system')
                     elif not self.simulator.running:
                         if self.add_patient_button.collidepoint(event.pos):
                             self.form_active = True
                             self.active_input_index = 0
-                        elif self.reset_button.collidepoint(event.pos):
-                            self.queue_manager.reset_system()
 
     def handle_form_events(self, event):
         """Handle events specifically for the patient form."""
@@ -563,7 +564,8 @@ class BrazilianHealthcarePygameDisplay:
 class BrazilianHealthcareQueueManager:
     """Queue manager with smart distribution for Brazilian healthcare"""
     
-    def __init__(self):
+    def __init__(self, simulator=None):
+        self.simulator = simulator
         self.exam_rooms: Dict[str, ExamRoom] = {}
         self.exam_queues: Dict[str, ExamQueue] = {}
         self.staff: Dict[str, Staff] = {}
@@ -577,6 +579,7 @@ class BrazilianHealthcareQueueManager:
         self._lock = threading.Lock()
         self._running = False
         self._monitor_thread = None
+        self.action_queue = queue.Queue()
     
     def add_exam_room(self, room: ExamRoom):
         """Add exam room"""
@@ -733,6 +736,16 @@ class BrazilianHealthcareQueueManager:
         """Background monitoring loop"""
         while self._running:
             try:
+                # Check for and process actions from the queue
+                try:
+                    action = self.action_queue.get_nowait()
+                    if action == 'simulate_burst':
+                        self.simulator.simulate_patient_burst()
+                    elif action == 'reset_system':
+                        self.reset_system()
+                except queue.Empty:
+                    pass  # No actions to process
+
                 current_time = datetime.now()
                 
                 # Check for completed services
@@ -749,7 +762,7 @@ class BrazilianHealthcareQueueManager:
                 if processed_count > 0:
                     print(f"🏥 Processados {processed_count} pacientes para atendimento")
                 
-                time.sleep(3)  # Check every 3 seconds
+                time.sleep(1)  # Check more frequently for better responsiveness
                 
             except Exception as e:
                 print(f"Error in monitoring: {e}")
