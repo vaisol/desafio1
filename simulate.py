@@ -116,6 +116,12 @@ class BrazilianPatientSimulator:
             print(f"⚠️ Failed to add manual patient.")
         return success
 
+    def simulate_patient_burst(self, count=5):
+        """Generates and adds a burst of new patients."""
+        print(f"💥 Simulating a burst of {count} new patients...")
+        for _ in range(count):
+            self.add_single_patient()
+
     def start_simulation(self, duration_minutes: int = 30):
         """Start patient arrival simulation with detailed logging"""
         if self.running:

@@ -366,12 +366,12 @@ class BrazilianHealthcarePygameDisplay:
                     if event.key == pygame.K_ESCAPE:
                         self.running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    if not self.simulator.running:
+                    if self.simulate_button.collidepoint(event.pos):
+                        self.simulator.simulate_patient_burst()
+                    elif not self.simulator.running:
                         if self.add_patient_button.collidepoint(event.pos):
                             self.form_active = True
                             self.active_input_index = 0
-                        elif self.simulate_button.collidepoint(event.pos):
-                            self.simulator.start_simulation(duration_minutes=10)
                         elif self.reset_button.collidepoint(event.pos):
                             self.queue_manager.reset_system()
 
