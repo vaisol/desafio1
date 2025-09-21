@@ -126,7 +126,7 @@ class SmartQueueDistributor:
 class BrazilianHealthcarePygameDisplay:
     """Pygame display for Brazilian healthcare queue system"""
     
-    def __init__(self, queue_manager, simulator, width=1400, height=900):
+    def __init__(self, queue_manager, simulator, width=1400, height=880):
         self.queue_manager = queue_manager
         self.simulator = simulator
         self.width = width
@@ -148,24 +148,21 @@ class BrazilianHealthcarePygameDisplay:
         self.running = True
         
         # Layout
-        self.header_height = 80
+        self.header_height = 78
         self.sidebar_width = 300
         self.queue_panel_width = (width - self.sidebar_width) // 2
 
         # Buttons (shifted left and resized)
-        self.add_patient_button = pygame.Rect(self.width - 652, self.height - 60, 120, 40)
-        self.simulate_button = pygame.Rect(self.width - 522, self.height - 60, 100, 40)
-        self.reset_button = pygame.Rect(self.width - 412, self.height - 60, 100, 40)
+        self.add_patient_button = pygame.Rect(self.width - 652, self.height - 62, 120, 40)
+        self.simulate_button = pygame.Rect(self.width - 522, self.height - 62, 100, 40)
+        self.reset_button = pygame.Rect(self.width - 412, self.height - 62, 100, 40)
 
-        # Form state
-        self.form_active = False
-        self.active_input_index = -1
+        self.focused_element_index = -1  # -1 = no focus, 0-3 = input fields, 4-13 = checkboxes, 14-15 = buttons
         self.form_data = {"Nome": "", "Empresa": "", "Idade": "", "Função": ""}
         self.form_input_rects = []
         self.form_checked_exams = {exam: False for exam in ExamType}
         self.form_checkbox_rects = {}
-        self.form_submit_button = None
-        self.form_cancel_button = None
+        self.form_active = False
     
     def draw_header(self):
         """Draw header with system info"""
@@ -202,7 +199,7 @@ class BrazilianHealthcarePygameDisplay:
         
         # Draw rooms
         y_offset = self.header_height + 40
-        room_height = 70
+        room_height = 68
         
         for i, (room_id, room) in enumerate(self.queue_manager.exam_rooms.items()):
             room_y = y_offset + i * (room_height + 5)
@@ -257,7 +254,7 @@ class BrazilianHealthcarePygameDisplay:
         
         # Draw queues in grid
         queue_width = 280
-        queue_height = 200
+        queue_height = 198
         cols = (self.width - self.sidebar_width - 20) // (queue_width + 10)
         
         queue_items = list(self.queue_manager.exam_queues.items())
@@ -288,7 +285,7 @@ class BrazilianHealthcarePygameDisplay:
                 self.screen.blit(wait_text, (queue_rect.x + 5, queue_rect.y + 25))
             
             # Draw patients as human avatars
-            avatar_size = 60
+            avatar_size = 58
             avatars_per_row = (queue_width - 20) // (avatar_size + 10)
             
             for j, patient in enumerate(queue.patients[:15]):  # Show max 15 patients
@@ -296,7 +293,7 @@ class BrazilianHealthcarePygameDisplay:
                 avatar_col = j % avatars_per_row
                 
                 avatar_x = queue_rect.x + 10 + avatar_col * (avatar_size + 10) + avatar_size // 2
-                avatar_y = queue_rect.y + 50 + avatar_row * (avatar_size + 15) + avatar_size // 2
+                avatar_y = queue_rect.y + 50 + avatar_row * (avatar_size + 13) + avatar_size // 2
                 
                 # Avatar color based on exam type
                 avatar_color = EXAM_COLORS.get(patient.exam_type, COLORS['info'])
@@ -323,7 +320,7 @@ class BrazilianHealthcarePygameDisplay:
                     # Other patients show cumulative wait time
                     wait_text = self.small_font.render(f"{estimated_wait:.0f}m", True, COLORS['info'])
                 
-                wait_rect = wait_text.get_rect(center=(avatar_x, avatar_y + avatar_size + 15))
+                wait_rect = wait_text.get_rect(center=(avatar_x, avatar_y + avatar_size + 13))
                 self.screen.blit(wait_text, wait_rect)
                 
     
@@ -348,32 +345,65 @@ class BrazilianHealthcarePygameDisplay:
                     elif not self.simulator.running:
                         if self.add_patient_button.collidepoint(event.pos):
                             self.form_active = True
-                            self.active_input_index = 0
+                            self.focused_element_index = 0  # Start with first input field
 
     def handle_form_events(self, event):
         """Handle events specifically for the patient form."""
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            # Reset focus
+            self.focused_element_index = -1
+
             # Check for input field activation
-            self.active_input_index = -1
             for i, rect in enumerate(self.form_input_rects):
                 if rect.collidepoint(event.pos):
-                    self.active_input_index = i
+                    self.focused_element_index = i
                     break
 
-            # Check for checkbox toggling
-            for exam, rect in self.form_checkbox_rects.items():
+            # Check for checkbox activation
+            for i, (exam, rect) in enumerate(self.form_checkbox_rects.items()):
                 if rect.collidepoint(event.pos):
+                    self.focused_element_index = 4 + i
+                    # Toggle checkbox
                     self.form_checked_exams[exam] = not self.form_checked_exams[exam]
+                    break
 
             # Check for submit/cancel buttons
             if self.form_submit_button and self.form_submit_button.collidepoint(event.pos):
+                self.focused_element_index = 14  # Submit button
                 self.submit_patient_form()
             elif self.form_cancel_button and self.form_cancel_button.collidepoint(event.pos):
+                self.focused_element_index = 15  # Cancel button
                 self.reset_form_state()
 
         elif event.type == pygame.KEYDOWN:
-            if self.active_input_index != -1:
-                active_key = list(self.form_data.keys())[self.active_input_index]
+            if event.key == pygame.K_ESCAPE:
+                self.reset_form_state()
+            elif event.key == pygame.K_TAB:
+                # Tab navigation - cycle through all elements
+                if self.focused_element_index == -1:
+                    self.focused_element_index = 0  # Start with first input
+                else:
+                    # Move to next element (wrap around at the end)
+                    self.focused_element_index = (self.focused_element_index + 1) % 16
+            elif event.key in [pygame.K_RETURN, pygame.K_SPACE]:
+                # Handle actions for focused element
+                if self.focused_element_index >= 4 and self.focused_element_index <= 13:
+                    # Toggle checkbox
+                    checkbox_index = self.focused_element_index - 4
+                    exam_list = list(self.form_checkbox_rects.keys())
+                    if checkbox_index < len(exam_list):
+                        exam = exam_list[checkbox_index]
+                        self.form_checked_exams[exam] = not self.form_checked_exams[exam]
+                elif self.focused_element_index == 14:  # Submit button
+                    self.submit_patient_form()
+                elif self.focused_element_index == 15:  # Cancel button
+                    self.reset_form_state()
+
+            elif self.focused_element_index >= 0 and self.focused_element_index <= 3:
+                # Handle text input for input fields
+                input_index = self.focused_element_index
+                active_key = list(self.form_data.keys())[input_index]
+
                 if event.key == pygame.K_BACKSPACE:
                     self.form_data[active_key] = self.form_data[active_key][:-1]
                 else:
@@ -415,7 +445,8 @@ class BrazilianHealthcarePygameDisplay:
     def reset_form_state(self):
         """Reset the form to its initial state and close it."""
         self.form_active = False
-        self.active_input_index = -1
+        self.focused_element_index = -1
+        self.active_input_index = -1  # Keep for backward compatibility
         self.form_data = {"Nome": "", "Empresa": "", "Idade": "", "Função": ""}
         self.form_checked_exams = {exam: False for exam in ExamType}
     
@@ -436,7 +467,7 @@ class BrazilianHealthcarePygameDisplay:
     def draw_patient_form(self):
         """Draw the patient data entry form."""
         form_width = 600
-        form_height = 700
+        form_height = 698
         form_x = (self.width - form_width) // 2
         form_y = (self.height - form_height) // 2
         form_rect = pygame.Rect(form_x, form_y, form_width, form_height)
@@ -460,13 +491,14 @@ class BrazilianHealthcarePygameDisplay:
             self.form_input_rects.append(input_rect)
 
             # Draw input box
-            border_color = COLORS['primary'] if i == self.active_input_index else COLORS['dark']
+            is_focused = self._is_input_focused(i)
+            border_color = COLORS['primary'] if is_focused else COLORS['dark']
             pygame.draw.rect(self.screen, COLORS['background'], input_rect)
             pygame.draw.rect(self.screen, border_color, input_rect, 2, border_radius=5)
 
             value_text = self.font.render(value, True, COLORS['dark'])
             self.screen.blit(value_text, (input_rect.x + 5, input_rect.y + 7))
-            input_y += 40
+            input_y += 38
 
         # Exam checkboxes
         self.form_checkbox_rects = {}
@@ -483,12 +515,15 @@ class BrazilianHealthcarePygameDisplay:
             row = i % 5
 
             check_x = form_x + 30 + col * col_width
-            current_check_y = check_y + row * 30
+            current_check_y = check_y + row * 28
 
             box = pygame.Rect(check_x, current_check_y, 20, 20)
             self.form_checkbox_rects[exam] = box
 
-            pygame.draw.rect(self.screen, COLORS['dark'], box, 2, border_radius=3)
+            # Draw checkbox with focus indicator
+            is_focused = self._is_checkbox_focused(i)
+            border_color = COLORS['primary'] if is_focused else COLORS['dark']
+            pygame.draw.rect(self.screen, border_color, box, 2, border_radius=3)
             if self.form_checked_exams[exam]:
                 pygame.draw.line(self.screen, COLORS['success'], (box.x + 3, box.y + 10), (box.x + 8, box.y + 15), 3)
                 pygame.draw.line(self.screen, COLORS['success'], (box.x + 8, box.y + 15), (box.x + 17, box.y + 5), 3)
@@ -498,18 +533,38 @@ class BrazilianHealthcarePygameDisplay:
             self.screen.blit(exam_text, (check_x + 25, current_check_y + 4))
 
         # Submit and Cancel buttons
-        button_y = form_y + form_height - 60
+        button_y = form_y + form_height - 62
         self.form_submit_button = pygame.Rect(form_x + form_width - 250, button_y, 100, 40)
         self.form_cancel_button = pygame.Rect(form_x + form_width - 130, button_y, 100, 40)
 
+        # Draw Submit button with focus indicator
+        is_submit_focused = self._is_button_focused(0)
+        submit_border_color = COLORS['primary'] if is_submit_focused else COLORS['dark']
         pygame.draw.rect(self.screen, COLORS['success'], self.form_submit_button, border_radius=5)
+        pygame.draw.rect(self.screen, submit_border_color, self.form_submit_button, 3, border_radius=5)
         submit_text = self.font.render("Submit", True, COLORS['light'])
         self.screen.blit(submit_text, (self.form_submit_button.x + 25, self.form_submit_button.y + 12))
 
+        # Draw Cancel button with focus indicator
+        is_cancel_focused = self._is_button_focused(1)
+        cancel_border_color = COLORS['primary'] if is_cancel_focused else COLORS['dark']
         pygame.draw.rect(self.screen, COLORS['danger'], self.form_cancel_button, border_radius=5)
+        pygame.draw.rect(self.screen, cancel_border_color, self.form_cancel_button, 3, border_radius=5)
         cancel_text = self.font.render("Cancel", True, COLORS['light'])
         self.screen.blit(cancel_text, (self.form_cancel_button.x + 25, self.form_cancel_button.y + 12))
-    
+
+    def _is_input_focused(self, input_index: int) -> bool:
+        """Check if an input field is currently focused"""
+        return self.focused_element_index == input_index
+
+    def _is_checkbox_focused(self, checkbox_index: int) -> bool:
+        """Check if a checkbox is currently focused"""
+        return self.focused_element_index == 4 + checkbox_index
+
+    def _is_button_focused(self, button_index: int) -> bool:
+        """Check if a button is currently focused"""
+        return self.focused_element_index == 14 + button_index
+
     def draw_buttons(self):
         """Draw control buttons."""
         # Add Patient Button
