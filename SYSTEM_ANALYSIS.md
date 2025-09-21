@@ -279,3 +279,37 @@ The Healthcare Queue Management System demonstrates solid architectural principl
 5. Add performance monitoring and alerting
 
 The system is production-ready for pilot deployment with the recommended optimizations for scalability and security.
+
+---
+### **Queue Priority and Scheduling Strategies (Current Pygame Implementation)**
+
+*This section describes the scheduling and priority logic for the current Pygame-based implementation of the healthcare queue system. This may differ from other descriptions in this document that refer to a previous or alternative system architecture.*
+
+The system employs a multi-layered strategy to ensure that patients are seen in a timely and fair manner, balancing medical priority, arrival time, and overall system efficiency. The strategies are implemented across `queuecore.py` and `queuecare_ui.py`.
+
+#### **1. Smart Queue Assignment (Shortest Wait Time)**
+
+When a new patient arrives, the system does not place them in a generic queue. Instead, the `SmartQueueDistributor` identifies all possible queues that can handle the patient's required exam type. It then calculates the estimated total wait time for each of these queues and assigns the patient to the one with the shortest wait time.
+
+*   **Goal:** Load balancing and minimizing patient wait times from the moment of arrival.
+*   **Implementation:** `SmartQueueDistributor.find_best_queue_for_patient()` in `queuecare_ui.py`.
+
+#### **2. In-Queue Prioritization**
+
+Once a patient is assigned to a specific exam queue, their position within that queue is determined by two factors:
+
+*   **a) Priority Level:** Patients are primarily sorted by their `priority_level` (an integer from 1 to 5). A higher number indicates a higher priority, and these patients are moved ahead of lower-priority patients.
+*   **b) Arrival Time (FIFO):** If two patients have the same `priority_level`, their order is determined by their `arrival_time`. The patient who arrived earlier is placed first. This ensures fairness among patients with equal priority.
+
+*   **Goal:** Ensure that urgent cases are seen first, while maintaining a first-come, first-served basis for non-urgent cases.
+*   **Implementation:** `ExamQueue.add_patient()` in `queuecore.py`.
+
+#### **3. Prerequisite-Based Service Prioritization**
+
+When an exam room becomes available, the system prioritizes calling patients who are fully prepared for their exam.
+
+*   **Logic:** The system first scans the relevant queues for patients who have completed all their required prerequisites (e.g., fasting, sample collection). Patients meeting this criterion are selected first, even if a patient without completed prerequisites is ahead of them in the queue based on priority or arrival time.
+*   **Fallback:** If no patients with completed prerequisites are available, the system will then fall back to selecting the first patient in the queue to avoid indefinite waits and keep rooms utilized.
+
+*   **Goal:** Maximize the efficiency of exam rooms by ensuring patients are ready for service, reducing idle time.
+*   **Implementation:** `BrazilianHealthcareQueueManager.process_next_patient()` in `queuecare_ui.py`.

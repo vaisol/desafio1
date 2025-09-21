@@ -82,7 +82,7 @@ def _draw_fallback_avatar(surface, x, y, size, color, priority=1):
         surface.blit(priority_text, (x + size//3 - 3, y - size//3 - 6))
 
 
-def draw_human_avatar(surface, x, y, size, color, priority=1):
+def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
     """Draw a human avatar from an image with a priority-colored outline."""
     global AVATAR_IMAGE
 
@@ -111,6 +111,12 @@ def draw_human_avatar(surface, x, y, size, color, priority=1):
         pygame.draw.rect(surface, outline_color, outline_rect, border_radius=8)
 
     scaled_avatar = pygame.transform.scale(AVATAR_IMAGE, (size, size))
+
+    if animate:
+        # Simple backflip animation: flip vertically every half-second
+        if int(time.time() * 2) % 2 == 1:
+            scaled_avatar = pygame.transform.flip(scaled_avatar, False, True)
+
     surface.blit(scaled_avatar, avatar_rect)
 
 
@@ -304,7 +310,7 @@ class BrazilianHealthcarePygameDisplay:
                 self.screen.blit(wait_text, (queue_rect.x + 5, queue_rect.y + 25))
             
             # Draw patients as human avatars
-            avatar_size = 30
+            avatar_size = 60
             avatars_per_row = (queue_width - 20) // (avatar_size + 10)
             
             for j, patient in enumerate(queue.patients[:15]):  # Show max 15 patients
@@ -317,9 +323,12 @@ class BrazilianHealthcarePygameDisplay:
                 # Avatar color based on exam type
                 avatar_color = EXAM_COLORS.get(patient.exam_type, COLORS['info'])
                 
+                # Check for animation trigger
+                should_animate = (j == 0 and estimated_wait <= 2)
+
                 # Draw human avatar
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size, 
-                                avatar_color, patient.priority_level)
+                                avatar_color, patient.priority_level, animate=should_animate)
                 
                 # Patient position and ID below avatar
                 position_text = f"#{j+1}"
@@ -373,7 +382,7 @@ class BrazilianHealthcarePygameDisplay:
             x_pos = legend_rect.x + 5 + (col % 2) * 145
             
             # Color indicator (small human avatar)
-            draw_human_avatar(self.screen, x_pos + 10, y_pos + 8, 16, color)
+            draw_human_avatar(self.screen, x_pos + 10, y_pos + 8, 32, color)
             
             # Exam name
             exam_name = EXAM_NAMES.get(exam_type, "")[:12]
