@@ -73,8 +73,8 @@ class BrazilianPatientSimulator:
             ExamType.ELETROENCEFALOGRAMA: 0.005       # Very rare
         }
     
-    def _generate_realistic_patient(self) -> Patient:
-        """Generate patient with realistic Brazilian healthcare exam"""
+    def _generate_realistic_patient(self, force_priority: Optional[str] = None) -> Patient:
+        """Generate patient with realistic Brazilian healthcare exam, with optional priority forcing."""
         # Select exam type based on realistic distribution
         exam_type = random.choices(
             list(self.exam_weights.keys()),
@@ -84,18 +84,24 @@ class BrazilianPatientSimulator:
         # Create patient
         patient = create_sample_patient(exam_type)
         
-        # Set realistic priority
-        if exam_type in [ExamType.ELETROCARDIOGRAMA, ExamType.TESTE_ERGOMETRICO]:
-            patient.priority_level = random.choice([2, 3])  # Higher priority for cardiac
-        elif exam_type == ExamType.CONSULTA_OCUPACIONAL:
-            patient.priority_level = random.choice([1, 2])  # Normal priority
+        # Set priority based on simulation phase
+        if force_priority == 'high':
+            patient.priority_level = random.choice([4, 5])
+            patient.category = random.choice(["PCD", "Idoso", "Demissional"])
+        elif force_priority == 'low':
+            patient.priority_level = random.choice([1, 2])
         else:
-            patient.priority_level = 1  # Standard priority
+            # Original realistic priority logic
+            if exam_type in [ExamType.ELETROCARDIOGRAMA, ExamType.TESTE_ERGOMETRICO]:
+                patient.priority_level = random.choice([2, 3])
+            elif exam_type == ExamType.CONSULTA_OCUPACIONAL:
+                patient.priority_level = random.choice([1, 2])
+            else:
+                patient.priority_level = 1
         
         # Simulate prerequisite completion
         for prereq in patient.prerequisites:
             if prereq.type != PrerequisiteType.NONE:
-                # 90% chance prerequisites are completed for Brazilian patients
                 prereq.completed = random.random() < 0.9
         
         return patient
@@ -114,9 +120,16 @@ class BrazilianPatientSimulator:
             
             while (datetime.now() - start_time).total_seconds() / 60 < duration_minutes and self.running:
                 try:
-                    # Generate patient
-                    patient = self._generate_realistic_patient()
+                    # Determine simulation phase
+                    elapsed_seconds = (datetime.now() - start_time).total_seconds()
                     
+                    # Phase 1: Low priority patients for the first 30 seconds
+                    if elapsed_seconds < 30:
+                        patient = self._generate_realistic_patient(force_priority='low')
+                    # Phase 2: High priority patients after 30 seconds
+                    else:
+                        patient = self._generate_realistic_patient(force_priority='high')
+
                     # Add to queue using smart distribution
                     success = self.queue_manager.add_patient(patient)
                     

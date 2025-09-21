@@ -83,7 +83,7 @@ def _draw_fallback_avatar(surface, x, y, size, color, priority=1):
 
 
 def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
-    """Draw a human avatar from an image with a priority-colored outline."""
+    """Draw a human avatar from an image with a priority-colored background."""
     global AVATAR_IMAGE
 
     if AVATAR_IMAGE is None:
@@ -96,20 +96,24 @@ def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
         _draw_fallback_avatar(surface, x, y, size, color, priority)
         return
 
-    outline_thickness = 3
-    outline_color = None
-
-    if priority >= 4:
-        outline_color = COLORS['danger']
+    # Determine background color based on priority
+    background_color = None
+    if priority >= 5:
+        background_color = COLORS['light']
+    elif priority == 4:
+        background_color = COLORS['danger']
     elif priority == 3:
-        outline_color = COLORS['warning']
+        background_color = COLORS['warning']
+    else:  # Priority 1 and 2
+        background_color = COLORS['success']
 
     avatar_rect = pygame.Rect(x - size // 2, y - size // 2, size, size)
 
-    if outline_color:
-        outline_rect = avatar_rect.inflate(outline_thickness * 2, outline_thickness * 2)
-        pygame.draw.rect(surface, outline_color, outline_rect, border_radius=8)
+    # Draw the background color
+    if background_color:
+        pygame.draw.rect(surface, background_color, avatar_rect, border_radius=8)
 
+    # Scale and draw the avatar image
     scaled_avatar = pygame.transform.scale(AVATAR_IMAGE, (size, size))
 
     if animate:

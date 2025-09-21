@@ -95,6 +95,7 @@ class Patient:
     appointment_time: Optional[datetime] = None
     prerequisites: List[Prerequisite] = field(default_factory=list)
     assigned_room: Optional[str] = None
+    category: Optional[str] = None  # e.g., PCD, Idoso, Demissional
     
     @property
     def estimated_duration(self) -> int:
