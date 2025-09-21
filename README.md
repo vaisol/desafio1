@@ -1,75 +1,93 @@
-# Healthcare Queue Management System
+**# Sistema de Gerenciamento de Filas de Saúde**
+Um sistema abrangente baseado em Python para gerenciamento de filas de estabelecimentos de saúde com animação em tempo real, notificações de pacientes e otimização de recursos.
 
-A comprehensive Python-based healthcare facility queue management system with real-time animation, patient notifications, and resource optimization.
+**## Visão Geral**
+Este sistema fornece transparência em tempo real para pacientes em estabelecimentos de saúde sobre posições na fila, tempos de espera e disponibilidade de recursos. Ele lida com a logística complexa de gerenciar múltiplos recursos simultâneos (salas de exame e médicos) mantendo o engajamento dos pacientes e reduzindo a ansiedade através de comunicação clara.
 
-## Overview
+**## Funcionalidades**
 
-This system provides real-time transparency for patients in healthcare facilities regarding queue positions, waiting times, and resource availability. It handles complex logistics of managing multiple concurrent resources (exam rooms and medical doctors) while maintaining patient engagement and reducing anxiety through clear communication.
+**### Componentes Principais**
+- **Gerenciamento de Filas Multi-Recursos**: Rastreia disponibilidade de salas de exame e disponibilidade de médicos com diferentes especialidades
+- **Visualização de Fila em Tempo Real**: Atualizações animadas da posição na fila com indicadores visuais
+- **Sistema de Notificação de Pacientes**: Notificações multicanal (SMS, e-mail, no aplicativo, push)
+- **Predição de Tempo de Espera**: Simulação Monte Carlo com intervalos de confiança
+- **Simulação de Fluxo de Pacientes**: Padrões realistas de chegada de pacientes e modelagem de serviços
+- **Integração com API Externa**: Conecta com sistemas externos de gerenciamento de saúde
+- **Testes Abrangentes**: Testes de alto volume, emergência e restrições de recursos
 
-## Features
+**### Destaques Técnicos**
+- **Animação em Tempo Real**: Animações de 24 FPS usando matplotlib
+- **Filas Baseadas em Prioridade**: Sistema inteligente de priorização de pacientes
+- **Otimização de Recursos**: Algoritmos de alocação dinâmica de recursos
+- **Arquitetura Escalável**: Design thread-safe para operações simultâneas
+- **Interface Amigável para Saúde**: Design acessível com esquemas de cores adequados
 
-### Core Components
-- **Multi-Resource Queue Management**: Track exam room availability and MD availability with different specialties
-- **Real-Time Queue Visualization**: Animated queue position updates with visual indicators
-- **Patient Notification System**: Multi-channel notifications (SMS, email, in-app, push)
-- **Waiting Time Prediction**: Monte Carlo simulation with confidence intervals
-- **Patient Flow Simulation**: Realistic patient arrival patterns and service modeling
-- **External API Integration**: Connect with external healthcare management systems
-- **Comprehensive Testing**: High-volume, emergency, and resource constraint testing
+### **Prioridade de Fila e Estratégias de Agendamento (Implementação Atual com Pygame)**
+*Esta seção descreve a lógica de agendamento e prioridade para a implementação atual baseada em Pygame do sistema de filas de saúde. Isso pode diferir de outras descrições neste documento que se referem a um sistema anterior ou arquitetura alternativa.*
 
-### Technical Highlights
-- **Real-time Animation**: 24 FPS animations using matplotlib
-- **Priority-based Queuing**: Smart patient prioritization system
-- **Resource Optimization**: Dynamic resource allocation algorithms
-- **Scalable Architecture**: Thread-safe design for concurrent operations
-- **Healthcare-friendly UI**: Accessible design with proper color schemes
+O sistema emprega uma estratégia multicamada para garantir que os pacientes sejam atendidos de forma oportuna e justa, equilibrando prioridade médica, horário de chegada e eficiência geral do sistema. As estratégias são implementadas em `queuecore.py` e `queuecare_ui.py`.
 
-## Installation
+#### **1. Atribuição Inteligente de Fila (Menor Tempo de Espera)**
+Quando um novo paciente chega, o sistema não o coloca em uma fila genérica. Em vez disso, o `SmartQueueDistributor` identifica todas as filas possíveis que podem lidar com o tipo de exame necessário pelo paciente. Em seguida, calcula o tempo total estimado de espera para cada uma dessas filas e atribui o paciente àquela com o menor tempo de espera.
 
-### Prerequisites
+* **Objetivo:** Balanceamento de carga e minimização dos tempos de espera do paciente desde o momento da chegada.
+* **Implementação:** `SmartQueueDistributor.find_best_queue_for_patient()` em `queuecare_ui.py`.
+
+#### **2. Priorização Dentro da Fila**
+Uma vez que um paciente é atribuído a uma fila de exame específica, sua posição dentro dessa fila é determinada por dois fatores:
+
+* **a) Nível de Prioridade:** Os pacientes são primariamente ordenados por seu `priority_level` (um número inteiro de 1 a 5). Um número maior indica uma prioridade mais alta, e esses pacientes são movidos à frente de pacientes com prioridade menor.
+* **b) Horário de Chegada (FIFO):** Se dois pacientes têm o mesmo `priority_level`, sua ordem é determinada pelo `arrival_time`. O paciente que chegou primeiro é colocado primeiro. Isso garante equidade entre pacientes com prioridade igual.
+
+* **Objetivo:** Garantir que casos urgentes sejam atendidos primeiro, mantendo uma base de primeiro a chegar, primeiro a ser servido para casos não urgentes.
+* **Implementação:** `ExamQueue.add_patient()` em `queuecore.py`.
+
+#### **3. Priorização de Serviço Baseada em Pré-requisitos**
+Quando uma sala de exame fica disponível, o sistema prioriza chamar pacientes que estão totalmente preparados para seu exame.
+
+* **Lógica:** O sistema primeiro examina as filas relevantes em busca de pacientes que completaram todos os pré-requisitos necessários (ex.: jejum, coleta de amostra). Pacientes que atendem a esse critério são selecionados primeiro, mesmo que um paciente sem pré-requisitos completos esteja à frente deles na fila baseado em prioridade ou horário de chegada.
+* **Alternativa:** Se nenhum paciente com pré-requisitos completos estiver disponível, o sistema então recorrerá à seleção do primeiro paciente na fila para evitar esperas indefinidas e manter as salas utilizadas.
+
+* **Objetivo:** Maximizar a eficiência das salas de exame garantindo que os pacientes estejam prontos para o atendimento, reduzindo o tempo ocioso.
+* **Implementação:** `BrazilianHealthcareQueueManager.process_next_patient()` em `queuecare_ui.py`.
+
+**## Instalação**
+**### Pré-requisitos**
 - Python 3.8+
-- Docker and Docker Compose (for PostgreSQL database)
+- Docker e Docker Compose (para banco de dados PostgreSQL)
 
-### Database Setup (PostgreSQL)
-
-1. **Start PostgreSQL Database**:
+**### Configuração do Banco de Dados (PostgreSQL)**
+1. **Iniciar Banco de Dados PostgreSQL**:
 ```bash
-# Using Docker Compose (recommended)
+# Usando Docker Compose (recomendado)
 docker-compose up -d postgres
-
-# Or build and run the Dockerfile directly
+# Ou construir e executar o Dockerfile diretamente
 docker build -t healthcare-postgres .
 docker run -d --name healthcare-postgres -p 5432:5432 -e POSTGRES_DB=healthcare_queue healthcare-postgres
 ```
 
-2. **Verify Database**:
+2. **Verificar Banco de Dados**:
 ```bash
-# Check if PostgreSQL is running
+# Verificar se PostgreSQL está rodando
 docker ps | grep postgres
-
-# Test database connection
-python -c "import psycopg2; print('Database connected successfully!')"
+# Testar conexão com banco de dados
+python -c "import psycopg2; print('Banco de dados conectado com sucesso!')"
 ```
 
-### Python Dependencies
-
-3. **Install Required Packages**:
+**### Dependências Python**
+3. **Instalar Pacotes Necessários**:
 ```bash
-# Install runtime dependencies
+# Instalar dependências de execução
 pip install -r requirements.txt
-
-# Install development dependencies (optional)
-pip install -r requirements-dev.txt
 ```
 
-**Core Dependencies**:
-- `psycopg2-binary` - PostgreSQL adapter for Python
-- `matplotlib`, `numpy`, `pandas`, `seaborn` - Data visualization
-- `requests` - HTTP requests for API integration
+**Dependências Principais**:
+- `psycopg2-binary` - Adaptador PostgreSQL para Python
+- `matplotlib`, `numpy`, `pandas`, `seaborn` - Visualização de dados
+- `requests` - Requisições HTTP para integração de API
 
-### Environment Configuration
-
-4. **Set Environment Variables** (optional, defaults provided):
+**### Configuração do Ambiente**
+4. **Definir Variáveis de Ambiente** (opcional, padrões fornecidos):
 ```bash
 export DB_HOST=localhost
 export DB_PORT=5432
@@ -79,327 +97,143 @@ export DB_PASSWORD=healthcare_pass
 export DB_SCHEMA=healthcare_queue
 ```
 
-### Quick Start
+**## Uso**
+**### Modos de Linha de Comando**
+
+**#### Modo Demo**
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd healthcare-queue-system
-
-# Start database
-docker-compose up -d postgres
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run demo mode
-python main.py demo
-
-# Run interactive mode
-python main.py interactive
-
-# Run comprehensive tests
-python main.py test
+python main.py 
 ```
+- Mostra o sistema com dados de exemplo
+- Animação em tempo real do status da fila
+- Demonstra todas as funcionalidades principais
 
-### Alternative: SQLite (Legacy)
-
-For development/testing without Docker, the system can still use SQLite:
-
+**#### Modo Interativo**
 ```bash
-# Install dependencies (without PostgreSQL)
-pip install matplotlib numpy pandas seaborn requests
-
-# Run with SQLite (default fallback)
-python main.py demo
+python main.py guisim
 ```
+- Interface de linha de comando para testes
+- Adicionar pacientes manualmente
+- Ver estatísticas em tempo real
+- Executar simulações personalizadas
 
-## Usage
-
-### Command Line Modes
-
-#### Demo Mode
+**#### Modo Simulação**
 ```bash
-python main.py demo
+python main.py sim
 ```
-- Shows the system with sample data
-- Real-time animation of queue status
-- Demonstrates all core features
+- Simulação completa de fluxo de pacientes
+- Padrões realistas de chegada
+- Modelagem de horário de pico
 
-#### Interactive Mode
-```bash
-python main.py interactive
-```
-- Command-line interface for testing
-- Add patients manually
-- View real-time statistics
-- Run custom simulations
-
-#### Simulation Mode
-```bash
-python main.py simulation
-```
-- Full-scale patient flow simulation
-- Realistic arrival patterns
-- Peak hour modeling
-
-#### Test Mode
-```bash
-python main.py test
-```
-- Comprehensive test suite
-- Performance benchmarks
-- Error handling validation
-
-### Interactive Commands
-
-```
-HCMS> add routine 2 general          # Add routine patient
-HCMS> add urgent 4 cardiologist     # Add urgent patient
-HCMS> status                        # Show queue status
-HCMS> patients                      # List waiting patients
-HCMS> simulate 2                    # Run 2-hour simulation
-HCMS> animation                     # Start real-time display
-HCMS> test                          # Run quick tests
-HCMS> exit                          # Exit application
-```
-
-## System Architecture
-
-### Core Components
-
-#### 1. Data Structures (`core.py`)
-- `Patient`: Patient information and status
-- `ExamRoom`: Exam room resource management
-- `MedicalDoctor`: Doctor resource management
-- `QueueMetrics`: Real-time performance metrics
-- `Notification`: Patient notification system
-
-#### 2. Queue Management (`queue_manager.py`)
-- `QueueManager`: Main queue management system
-- `PriorityQueue`: Custom priority queue implementation
-- Resource allocation algorithms
-- Real-time monitoring and updates
-
-#### 3. Animation System (`animation.py`)
-- `HealthcareAnimation`: Real-time visualization
-- Multi-panel dashboard layout
-- Queue position animations
-- Resource utilization displays
-
-#### 4. Waiting Time Algorithm (`waiting_time.py`)
-- `WaitingTimeCalculator`: Monte Carlo simulation
-- Confidence interval calculations
-- Dynamic time estimation
-- Buffer time for delays
-
-#### 5. Notification System (`notifications.py`)
-- `NotificationManager`: Multi-channel notifications
-- Template-based messaging
-- Rate limiting and quiet hours
-- Delivery tracking
-
-#### 6. Patient Simulation (`simulate.py`)
-- `PatientFlowSimulator`: Realistic patient generation
-- Arrival pattern modeling
-- Service duration distributions
-- Peak hour simulations
-
-#### 7. API Integration (`api_integration.py`)
-- `HealthcareResourceIntegrator`: External system integration
-- RESTful API communication
-- Data synchronization
-- Resource mapping
-
-#### 8. Testing Framework (`testing_framework.py`)
-- `HealthcareSystemTester`: Comprehensive testing
-- Performance benchmarking
-- Error handling validation
-- Load testing scenarios
-
-## Configuration
-
-### Basic Setup
+**## Configuração**
+**### Configuração Básica**
 ```python
 from queue_manager import QueueManager, create_default_resources
-
-# Create queue manager with default resources
+# Criar gerenciador de filas com recursos padrão
 qm = QueueManager()
 rooms, doctors = create_default_resources()
-
 for room in rooms:
-    qm.add_exam_room(room)
-
+ qm.add_exam_room(room)
 for doctor in doctors:
-    qm.add_medical_doctor(doctor)
-
+ qm.add_medical_doctor(doctor)
 qm.start_monitoring()
 ```
 
-### Custom Resources
+**### Recursos Personalizados**
 ```python
 from core import ExamRoom, MedicalDoctor, RoomType, MDSpecialty
-
-# Create custom exam room
+# Criar sala de exame personalizada
 custom_room = ExamRoom(
-    room_id="R001",
-    room_type=RoomType.STANDARD,
-    capacity=1,
-    equipment=["stethoscope", "blood_pressure_monitor"]
+room_id="R001",
+room_type=RoomType.STANDARD,
+capacity=1,
+equipment=["estetoscópio", "monitor_pressao_arterial"]
 )
-
-# Create custom doctor
+# Criar médico personalizado
 custom_doctor = MedicalDoctor(
-    md_id="D001",
-    name="Dr. Smith",
-    specialty=MDSpecialty.CARDIOLOGIST,
-    avg_consultation_time=35
+md_id="D001",
+name="Dr. Silva",
+specialty=MDSpecialty.CARDIOLOGIST,
+avg_consultation_time=35
 )
-
 qm.add_exam_room(custom_room)
 qm.add_medical_doctor(custom_doctor)
 ```
 
-### Notification Setup
+**### Configuração de Notificações**
 ```python
 from notifications import NotificationManager, NotificationPreferences, NotificationChannel
-
-# Create notification manager
+# Criar gerenciador de notificações
 notif_manager = NotificationManager()
-
-# Set patient preferences
+# Definir preferências do paciente
 preferences = NotificationPreferences(
-    patient_id="patient_123",
-    channels=[NotificationChannel.SMS, NotificationChannel.EMAIL],
-    sms_number="+1234567890",
-    email_address="patient@example.com"
+patient_id="patient_123",
+channels=[NotificationChannel.SMS, NotificationChannel.EMAIL],
+sms_number="+5511987654321",
+email_address="paciente@exemplo.com"
 )
-
 notif_manager.set_patient_preferences(preferences)
 notif_manager.start_processing()
 ```
 
-## Testing
+**## Testes**
 
-### Running Tests
-```bash
-# Run comprehensive test suite
-python main.py test
+**### Cenários de Teste**
+- **Alto Volume**: 200+ pacientes em período de 8 horas
+- **Situações de Emergência**: Pacientes críticos interrompendo fluxo normal
+- **Restrições de Recursos**: Salas limitadas ou disponibilidade de médicos
+- **Serviços Mistos**: Combinação de consultas agendadas e atendimento por ordem de chegada
+- **Recuperação do Sistema**: Tratamento após tempo de inatividade ou atrasos
+- **Benchmarks de Performance**: Vários testes de carga
 
-# Run specific test scenarios
-python -c "from testing_framework import HealthcareSystemTester; tester = HealthcareSystemTester(); tester.run_all_tests()"
-```
-
-### Test Scenarios
-- **High Volume**: 200+ patients in 8-hour period
-- **Emergency Situations**: Critical patients disrupting normal flow
-- **Resource Constraints**: Limited rooms or MD availability
-- **Mixed Services**: Combination of appointments and walk-ins
-- **System Recovery**: Handling after downtime or delays
-- **Performance Benchmarks**: Various load testing
-
-## API Integration
-
-### External System Connection
+**## Integração de API**
+**### Conexão com Sistema Externo**
 ```python
 from api_integration import APIConfiguration, HealthcareResourceIntegrator
-
-# Configure API connection
+# Configurar conexão API
 api_config = APIConfiguration(
-    base_url="https://your-healthcare-api.com",
-    api_key="your-api-key",
-    sync_interval=300  # 5 minutes
+base_url="https://sua-api-saude.com",
+api_key="sua-chave-api",
+sync_interval=300 # 5 minutos
 )
-
-# Create integrator
+# Criar integrador
 integrator = HealthcareResourceIntegrator(queue_manager, api_config)
 integrator.start_integration()
 ```
 
-### Resource Synchronization
-The system automatically synchronizes with external systems to:
-- Update room availability status
-- Track doctor schedules and availability
-- Monitor equipment status
-- Receive real-time updates
+**### Sincronização de Recursos**
+O sistema sincroniza automaticamente com sistemas externos para:
+- Atualizar status de disponibilidade de salas
+- Rastrear horários e disponibilidade de médicos
+- Monitorar status de equipamentos
+- Receber atualizações em tempo real
 
-## Performance
+**## Performance**
+**### Benchmarks**
+- **Throughput**: Manipula 50+ pacientes por segundo
+- **Uso de Memória**: Otimizado para implantações de longa duração
+- **Atualizações em Tempo Real**: Atualizações de posição na fila a cada 30 segundos
+- **Animação**: Visualização suave de 24 FPS
 
-### Benchmarks
-- **Throughput**: Handles 50+ patients per second
-- **Memory Usage**: Optimized for long-running deployments
-- **Real-time Updates**: 30-second queue position updates
-- **Animation**: 24 FPS smooth visualization
+**### Escalabilidade**
+- Design thread-safe para operações simultâneas
+- Estruturas de dados eficientes para filas grandes
+- Intervalos de atualização configuráveis
 
-### Scalability
-- Thread-safe design for concurrent operations
-- Efficient data structures for large queues
-- Configurable update intervals
-- Resource pooling for optimal performance
-
-## Error Handling
-
-### Robust Design
-- Graceful degradation under load
-- Automatic retry mechanisms for API calls
-- Comprehensive logging and monitoring
-- Fail-safe resource allocation
-
-### Recovery Mechanisms
-- Automatic system recovery after failures
-- Queue state persistence
-- Notification delivery retry
-- Resource status validation
-
-## Contributing
-
-### Development Setup
+**## Contribuindo**
+**### Configuração de Desenvolvimento**
 ```bash
-# Install development dependencies
+# Instalar dependências de desenvolvimento
 pip install -r requirements-dev.txt
-
-# Run tests
-python -m pytest
-
-# Run linting
-flake8 --max-line-length=120 --extend-ignore=E203,W503
-
-# Format code
-black --line-length=120 .
+# Executar testes
+python main.py
 ```
 
-### Code Structure
-```
-healthcare-queue-system/
-├── core.py              # Data structures and enums
-├── queue_manager.py     # Queue management logic
-├── animation.py         # Real-time visualization
-├── waiting_time.py      # Time estimation algorithms
-├── notifications.py     # Notification system
-├── simulate.py          # Patient flow simulation
-├── api_integration.py   # External system integration
-├── testing_framework.py # Comprehensive testing
-└── main.py              # Main application
-```
 
-## License
+**## Licença**
+Este projeto está licenciado sob a Licença GNU v3.0 - consulte o arquivo LICENSE para detalhes.
 
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Acknowledgments
-
-- Built for SESI Saúde Hackathon 2025
-- Designed for healthcare facility optimization
-- Focus on patient experience and operational efficiency
-
-## Support
-
-For questions or issues:
-1. Check the test scenarios in `testing_framework.py`
-2. Review the interactive mode commands
-3. Examine the comprehensive logging output
-4. Run the demo mode to see system behavior
 
 ---
-
-**Healthcare Queue Management System v1.0**
-*Reducing patient anxiety through transparent, real-time queue management*
+**Sistema de Gerenciamento de Filas de Saúde v1.0**
+*Reduzindo a ansiedade do paciente através do gerenciamento transparente de filas em tempo real*
