@@ -88,6 +88,10 @@ class Prerequisite:
 class Patient:
     """Patient with Brazilian healthcare exam"""
     patient_id: str = field(default_factory=lambda: str(uuid.uuid4())[:8])
+    name: Optional[str] = None
+    company: Optional[str] = None
+    age: Optional[int] = None
+    role: Optional[str] = None
     arrival_time: datetime = field(default_factory=datetime.now)
     exam_type: ExamType = ExamType.CONSULTA_OCUPACIONAL
     priority_level: int = 1  # 1-5
