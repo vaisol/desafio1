@@ -1,613 +1,261 @@
+#!/usr/bin/env python3
 """
-Healthcare Queue Management System - Main Application
-=====================================================
+Sistema de Filas - Saúde Ocupacional Brasileira
+==============================================
 
-Comprehensive healthcare facility queue management system with real-time
-animation, patient notifications, and resource optimization.
-
-This application integrates all components:
-- Queue management with priority handling
-- Real-time animation and visualization
-- Patient notification system
-- Waiting time prediction with Monte Carlo simulation
-- Patient flow simulation
-- External API integration
-- Comprehensive testing framework
-
-Usage:
-    python main.py [mode]
-
-Modes:
-    demo - Run demo with sample data
-    simulation - Run full simulation
-    test - Run comprehensive tests
-    interactive - Start interactive mode
+Main application integrating:
+1. Human avatar representation for patients
+2. Smart queue distribution (shortest wait time)
+3. Brazilian healthcare exams with correct durations
 """
 
 import sys
 import time
 import threading
-import argparse
-import logging
 from datetime import datetime
-from typing import Dict, Any, List
 
-# Import all system components
-from core import Patient, ServiceType, ServiceStatus, MDSpecialty
-from queue_manager import QueueManager, create_default_resources
-from animation import HealthcareAnimation
-from waiting_time import WaitingTimeCalculator
-from notifications import NotificationManager, NotificationPreferences, NotificationChannel
-from simulation import PatientFlowSimulator, PatientArrivalSimulator
-from api_integration import APIConfiguration, ExternalSystemAPI
-from testing_framework import HealthcareSystemTester, run_comprehensive_tests
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+from queuecore import *
+from queuecare_ui import BrazilianHealthcareQueueManager, BrazilianHealthcarePygameDisplay
+from simulate import BrazilianPatientSimulator, create_brazilian_healthcare_setup
 
 
-class HealthcareQueueApplication:
-    """Main healthcare queue management application"""
+def setup_brazilian_healthcare_facility():
+    """Setup complete Brazilian healthcare facility"""
+    print("🏥 Configurando Sistema de Saúde Ocupacional...")
+    
+    # Create queue manager
+    queue_manager = BrazilianHealthcareQueueManager()
+    
+    # Get staff and rooms
+    staff, rooms = create_brazilian_healthcare_setup()
+    
+    # Add rooms to manager
+    for room in rooms:
+        queue_manager.add_exam_room(room)
+    
+    # Create exam queues (one per exam type for smart distribution)
+    exam_queues = [
+        ExamQueue("FILA_LAB", [ExamType.EXAMES_LABORATORIAIS]),
+        ExamQueue("FILA_AUDIO", [ExamType.AUDIOMETRIA]),
+        ExamQueue("FILA_OCUP", [ExamType.CONSULTA_OCUPACIONAL]),
+        ExamQueue("FILA_OFTALMO", [ExamType.CONSULTA_OFTALMOLOGICA]),
+        ExamQueue("FILA_ECG", [ExamType.ELETROCARDIOGRAMA]),
+        ExamQueue("FILA_EEG", [ExamType.ELETROENCEFALOGRAMA]),
+        ExamQueue("FILA_ESPIRO", [ExamType.ESPIROMETRIA]),
+        ExamQueue("FILA_RX", [ExamType.RX]),
+        ExamQueue("FILA_ERGO", [ExamType.TESTE_ERGOMETRICO]),
+        ExamQueue("FILA_TVI", [ExamType.TVI_ACUIDADE_VISUAL])
+    ]
+    
+    for queue in exam_queues:
+        queue_manager.add_exam_queue(queue)
+    
+    print(f"✅ {len(rooms)} salas configuradas")
+    print(f"✅ {len(exam_queues)} filas criadas")
+    print(f"✅ {len(staff)} profissionais alocados")
+    
+    # Print setup details
+    print("\n📋 Configuração das Salas:")
+    for room in rooms:
+        exam_name = EXAM_NAMES.get(room.exam_types[0], "Exame")
+        duration = EXAM_DURATIONS.get(room.exam_types[0], 15)
+        staff_name = room.assigned_staff.name if room.assigned_staff else "Sem profissional"
+        print(f"   {room.room_id}: {exam_name} ({duration}min) - {staff_name}")
+    
+    return queue_manager
 
-    def __init__(self, mode: str = 'demo'):
-        """
-        Initialize the healthcare queue application
 
-        Args:
-            mode: Application mode ('demo', 'simulation', 'test', 'interactive')
-        """
-        self.mode = mode
-        self.running = False
-
-        # Initialize core components
-        self.queue_manager = QueueManager()
-        self.notification_manager = NotificationManager()
-        self.patient_simulator = PatientArrivalSimulator(self.queue_manager, self.notification_manager)
-
-        # Animation (optional, only in demo/interactive mode)
-        self.animation = None
-
-        # API integration (optional)
-        self.api_integrator = None
-
-        logger.info(f"Healthcare Queue Application initialized in {mode} mode")
-
-    def setup_resources(self):
-        """Setup default healthcare resources"""
-        logger.info("Setting up healthcare resources...")
-
-        # Create default resources
-        rooms, doctors = create_default_resources()
-
-        # Add resources to queue manager
-        for room in rooms:
-            self.queue_manager.add_exam_room(room)
-
-        for doctor in doctors:
-            self.queue_manager.add_medical_doctor(doctor)
-
-        logger.info(f"Added {len(rooms)} exam rooms and {len(doctors)} medical doctors")
-
-    def setup_notifications(self):
-        """Setup notification system"""
-        logger.info("Setting up notification system...")
-
-        # Start notification processing
-        self.notification_manager.start_processing()
-
-        # Add notification callback to queue manager
-        def handle_notification(notification):
-            logger.info(f"Notification: {notification.message}")
-
-        self.queue_manager.add_notification_callback(handle_notification)
-        logger.info("Notification system ready")
-
-    def setup_api_integration(self):
-        """Setup external API integration (optional)"""
+class BrazilianHealthcareApplication:
+    """Main Brazilian healthcare application"""
+    
+    def __init__(self):
+        self.queue_manager = setup_brazilian_healthcare_facility()
+        self.simulator = BrazilianPatientSimulator(self.queue_manager)
+        self.display = None
+        
+    def run(self, duration_minutes: int = 15):
+        """Run complete demo with Brazilian healthcare system"""
+        print("\n" + "="*70)
+        print("🇧🇷 SISTEMA DE FILAS - SAÚDE OCUPACIONAL BRASILEIRA")
+        print("="*70)
+        print("Melhorias implementadas:")
+        print("✅ 1. Avatares humanos para representar pacientes")
+        print("✅ 2. Distribuição inteligente (menor tempo de espera)")
+        print("✅ 3. Exames com durações corretas")
+        print("="*70)
+        
         try:
-            # Create API configuration
-            api_config = APIConfiguration(
-                base_url="https://api.example-healthcare.com",
-                api_key="demo-key",
-                sync_interval=300
-            )
-
-            # Create integrator
-            self.api_integrator = ExternalSystemAPI(self.queue_manager, api_config)
-
-            logger.info("API integration configured (demo mode)")
+            # Start queue monitoring
+            self.queue_manager.start_monitoring()
+            print("🔄 Sistema de monitoramento iniciado")
+            
+            # Start pygame display
+            self.display = BrazilianHealthcarePygameDisplay(self.queue_manager)
+            print("🎮 Interface gráfica inicializada")
+            
+            # Status monitoring
+            self._start_status_monitoring()
+            
+            print(f"\n🎯 Sistema rodando por {duration_minutes} minutos")
+            print("📊 Observe a distribuição inteligente de pacientes!")
+            print("👤 Avatares humanos representam os pacientes")
+            print("⏱️  Tempos de exame  implementados")
+            print("\n🎮 Pressione ESC ou feche a janela para sair")
+            
+            # Run display
+            self.display.run()
+            
+        except KeyboardInterrupt:
+            print("\n⚠️  Sistema interrompido pelo usuário")
         except Exception as e:
-            logger.warning(f"API integration setup failed: {e}")
-
-    def start_monitoring(self):
-        """Start queue monitoring"""
-        logger.info("Starting queue monitoring...")
-        self.queue_manager.start_monitoring()
-
-    def stop_monitoring(self):
-        """Stop queue monitoring"""
-        logger.info("Stopping queue monitoring...")
-        self.queue_manager.stop_monitoring()
-        self.notification_manager.stop_processing()
-
-    def run_realistic_demo(self):
-        """Run realistic demonstration with gradual patient arrivals"""
-        logger.info("Starting realistic healthcare queue demonstration...")
-
-        try:
-            # Setup systems
-            self.setup_resources()
-            self.setup_notifications()
-            self.start_monitoring()
-
-            # Start animation with faster updates (0.5s) for smooth visualization
-            self.animation = HealthcareAnimation(self.queue_manager, update_interval=500)
-
-            # Create realistic patient flow
-            logger.info("Starting realistic patient flow simulation...")
-
-            # Define realistic appointment schedule for a morning clinic
-            appointment_schedule = self._generate_realistic_appointment_schedule()
-
-            total_patients = len(appointment_schedule)
-            logger.info(f"Scheduling {total_patients} appointments throughout the day")
-
-            # Process appointments gradually
-            for i, (appointment_time, patient_data) in enumerate(appointment_schedule):
-                # Wait 2 seconds between patient arrivals
-                time.sleep(2)
-
-                service_type, specialty, priority, appointment_time_str = patient_data
-
-                # Create patient with appointment time
-                patient = Patient(
-                    service_type=service_type,
-                    md_requirement=specialty,
-                    priority_level=priority,
-                    appointment_time=appointment_time
-                )
-
-                # Add patient to queue
-                if self.queue_manager.add_patient(patient):
-                    logger.info(f"✓ Added patient {patient.patient_id} - {service_type.value} appointment at {appointment_time_str}")
-                    logger.info(f"  Queue position: {self.queue_manager.get_queue_status()['queue_length']}")
-                else:
-                    logger.warning(f"✗ Failed to add patient {patient.patient_id}")
-                    logger.warning(f"  Patient status: {patient.status}, Required: {ServiceStatus.WAITING}")
-
-    def run_patient_arrival_demo(self):
-        """Run patient arrival demonstration with independent simulator"""
-        logger.info("Starting patient arrival demonstration...")
-
-        try:
-            # Setup systems
-            self.setup_resources()
-            self.setup_notifications()
-            self.start_monitoring()
-
-            # Start animation with 0.5s updates for smooth visualization
-            self.animation = HealthcareAnimation(self.queue_manager, update_interval=500)
-
-            # Start patient arrival simulation (30 minutes default)
-            logger.info("Starting patient arrival simulation...")
-            self.patient_simulator.start_simulation(duration_minutes=30)
-
-            # Monitor simulation with periodic logging
-            last_log_time = datetime.now()
-            log_interval = 10  # Log every 10 seconds
-
-            logger.info("Patient arrival demo running. Close animation window to exit.")
-
-            # Keep running until animation is closed
-            while self.animation.running:
+            print(f"❌ Erro no sistema: {e}")
+        finally:
+            self._cleanup()
+    
+    def _start_status_monitoring(self):
+        """Start background status monitoring"""
+        def monitor_status():
+            start_time = datetime.now()
+            last_report = start_time
+            
+            while self.display and self.display.running:
                 current_time = datetime.now()
-
-                # Periodic logging
-                if (current_time - last_log_time).total_seconds() >= log_interval:
-                    stats = self.patient_simulator.get_simulation_stats()
-                    logger.info(f"📊 Simulation Status - Patients Added: {stats['patients_added']}, "
-                              f"Queue Length: {stats['current_queue_length']}, "
-                              f"Avg Wait: {stats['average_wait_time']:.1f}min")
-                    last_log_time = current_time
-
-                time.sleep(0.5)  # Check every 0.5 seconds
-
-        except KeyboardInterrupt:
-            logger.info("Patient arrival demo interrupted by user")
-        except Exception as e:
-            logger.error(f"Error in patient arrival demo mode: {e}")
-        finally:
-            self.cleanup()
-
-    def run_demo(self):
-        """Run basic demo mode"""
-        logger.info("Starting basic demo mode...")
-        self.run_patient_arrival_demo()
-
-    def run_simulation(self):
-        """Run full simulation mode"""
-        logger.info("Starting healthcare queue simulation...")
-
-        try:
-            # Setup systems
-            self.setup_resources()
-            self.setup_notifications()
-            self.start_monitoring()
-
-            # Start realistic simulation
-            logger.info("Starting patient flow simulation...")
-            self.patient_simulator.start_realistic_simulation(
-                duration_hours=2,
-                pattern_name='normal_day',
-                real_time=True
-            )
-
-            # Start animation
-            self.animation = HealthcareAnimation(self.queue_manager, update_interval=1000)
-
-            logger.info("Simulation running. Close animation window to exit.")
-
-            # Keep running until animation is closed
-            while self.animation.running and self.patient_simulator.simulation_running:
+                
+                if (current_time - last_report).total_seconds() >= 15:
+                    elapsed = (current_time - start_time).total_seconds()
+                    stats = self.simulator.get_stats()
+                    
+                    # Calculate queue statistics
+                    total_waiting = sum(len(queue.patients) for queue in self.queue_manager.exam_queues.values())
+                    active_patients = len(self.queue_manager.active_patients)
+                    
+                    print(f"\n[{elapsed:.0f}s] 📊 Status do Sistema:")
+                    print(f"  👥 Pacientes Gerados: {stats['patients_added']}")
+                    print(f"  ⏳ Aguardando: {total_waiting}")
+                    print(f"  🏥 Em Atendimento: {active_patients}")
+                    
+                    # Room utilization
+                    occupied = sum(1 for room in self.queue_manager.exam_rooms.values() if room.is_occupied)
+                    total = len(self.queue_manager.exam_rooms)
+                    utilization = (occupied / total) * 100 if total > 0 else 0
+                    print(f"  🏢 Utilização Salas: {occupied}/{total} ({utilization:.1f}%)")
+                    
+                    # Queue distribution analysis
+                    print("  📋 Distribuição por Fila:")
+                    for queue_id, queue in self.queue_manager.exam_queues.items():
+                        if queue.patients:
+                            wait_time = queue.get_estimated_wait_time()
+                            ready = sum(1 for p in queue.patients if p.has_completed_prerequisites())
+                            exam_name = EXAM_NAMES.get(queue.exam_types[0], "Exame")[:15]
+                            print(f"     {exam_name}: {len(queue.patients)} total, {ready} prontos, {wait_time:.0f}min espera")
+                    
+                    last_report = current_time
+                
                 time.sleep(1)
+        
+        monitor_thread = threading.Thread(target=monitor_status, daemon=True)
+        monitor_thread.start()
+    
+    def _cleanup(self):
+        """Cleanup resources"""
+        print("\n🧹 Finalizando sistema...")
+        
+        if self.simulator:
+            self.simulator.stop_simulation()
+            print("✅ Simulação parada")
+        
+        if self.queue_manager:
+            self.queue_manager.stop_monitoring()
+            print("✅ Monitoramento parado")
+        
+        if self.display:
+            self.display.stop()
+            print("✅ Interface fechada")
+        
+        # Final statistics
+        self._print_final_statistics()
+    
 
-        except KeyboardInterrupt:
-            logger.info("Simulation interrupted by user")
-        except Exception as e:
-            logger.error(f"Error in simulation mode: {e}")
-        finally:
-            self.cleanup()
-
-    def run_tests(self):
-        """Run comprehensive test suite"""
-        logger.info("Running comprehensive test suite...")
-
-        # Run all tests
-        results = run_comprehensive_tests()
-
-        # Print results summary
-        if 'main_tests' in results and 'summary' in results['main_tests']:
-            summary = results['main_tests']['summary']
-            print("\n" + "="*60)
-            print("TEST RESULTS SUMMARY")
-            print("="*60)
-            print(f"Total Tests: {summary['total_tests']}")
-            print(f"Passed: {summary['passed_tests']}")
-            print(f"Failed: {summary['failed_tests']}")
-            print(f"Success Rate: {summary['success_rate']*100:.1f}%")
-
-            if summary['success_rate'] >= 0.8:
-                print("✅ OVERALL RESULT: PASSED")
-            else:
-                print("❌ OVERALL RESULT: FAILED")
-
-        return results
-
-    def run_interactive(self):
-        """Run interactive mode with command interface"""
-        logger.info("Starting interactive mode...")
-
-        try:
-            # Setup systems
-            self.setup_resources()
-            self.setup_notifications()
-            self.start_monitoring()
-
-            print("\nHealthcare Queue Management System - Interactive Mode")
-            print("="*55)
-            print("Available commands:")
-            print("  add [type] [priority] - Add patient (type: routine/urgent/specialist/critical)")
-            print("  status               - Show current queue status")
-            print("  patients            - List all patients")
-            print("  simulate [hours]     - Run simulation for specified hours")
-            print("  animation           - Start real-time animation")
-            print("  test                - Run quick tests")
-            print("  help                - Show this help")
-            print("  exit                - Exit application")
-            print()
-
-            while True:
-                try:
-                    command = input("HCMS> ").strip().lower()
-
-                    if command == 'exit' or command == 'quit':
-                        break
-                    elif command.startswith('add'):
-                        self.handle_add_patient(command)
-                    elif command == 'status':
-                        self.handle_status()
-                    elif command == 'patients':
-                        self.handle_patients()
-                    elif command.startswith('simulate'):
-                        self.handle_simulate(command)
-                    elif command == 'animation':
-                        self.handle_animation()
-                    elif command == 'test':
-                        self.handle_test()
-                    elif command == 'help':
-                        self.print_help()
-                    else:
-                        print("Unknown command. Type 'help' for available commands.")
-
-                except KeyboardInterrupt:
-                    break
-                except Exception as e:
-                    print(f"Error: {e}")
-
-        except KeyboardInterrupt:
-            logger.info("Interactive mode interrupted by user")
-        except Exception as e:
-            logger.error(f"Error in interactive mode: {e}")
-        finally:
-            self.cleanup()
-
-    def handle_add_patient(self, command: str):
-        """Handle add patient command"""
-        parts = command.split()
-        if len(parts) < 3:
-            print("Usage: add [type] [priority] [specialty]")
-            print("  type: routine/urgent/specialist/critical")
-            print("  priority: 1-5 (1=lowest, 5=highest)")
-            print("  specialty: general/cardiologist/pediatric/orthopedic")
+    
+    def _print_final_statistics(self):
+        """Print final system statistics"""
+        if not self.simulator:
             return
-
-        try:
-            service_type_map = {
-                'routine': ServiceType.ROUTINE,
-                'urgent': ServiceType.URGENT,
-                'specialist': ServiceType.SPECIALIST,
-                'critical': ServiceType.CRITICAL
-            }
-
-            specialty_map = {
-                'general': MDSpecialty.GENERAL,
-                'cardiologist': MDSpecialty.CARDIOLOGIST,
-                'pediatric': MDSpecialty.PEDIATRIC,
-                'orthopedic': MDSpecialty.ORTHOPEDIC
-            }
-
-            service_type = service_type_map.get(parts[1], ServiceType.ROUTINE)
-            priority = min(5, max(1, int(parts[2])))
-            specialty = specialty_map.get(parts[3], MDSpecialty.GENERAL) if len(parts) > 3 else MDSpecialty.GENERAL
-
-            patient = Patient(
-                service_type=service_type,
-                priority_level=priority,
-                md_requirement=specialty
-            )
-
-            if self.queue_manager.add_patient(patient):
-                print(f"✅ Added patient {patient.patient_id}")
-                print(f"   Type: {service_type.value}, Priority: {priority}, Specialty: {specialty.value}")
-            else:
-                print("❌ Failed to add patient")
-
-        except ValueError:
-            print("Invalid priority value. Use 1-5.")
-        except Exception as e:
-            print(f"Error adding patient: {e}")
-
-    def handle_status(self):
-        """Handle status command"""
-        queue_status = self.queue_manager.get_queue_status()
-        metrics = queue_status['metrics']
-
-        print("\nCurrent System Status:")
-        print(f"  Patients Waiting: {queue_status['queue_length']}")
-        print(f"  Active Patients: {len(self.queue_manager.active_patients)}")
-        print(f"  Available Rooms: {queue_status['available_rooms']}")
-        print(f"  Available Doctors: {queue_status['available_doctors']}")
-        print(f"  Average Wait Time: {metrics.average_wait_time:.1f} minutes")
-        print(f"  Longest Wait Time: {metrics.longest_wait_time:.1f} minutes")
-        print(f"  Room Utilization: {metrics.resource_utilization.get('rooms', 0)*100:.1f}%")
-        print(f"  Doctor Utilization: {metrics.resource_utilization.get('doctors', 0)*100:.1f}%")
-
-    def handle_patients(self):
-        """Handle patients command"""
-        patients = [p for p in self.queue_manager.patient_history if p.status == ServiceStatus.WAITING]
-        patients.sort(key=lambda p: p.arrival_time)
-
-        print(f"\nWaiting Patients ({len(patients)}):")
-        for i, patient in enumerate(patients, 1):
-            wait_time = (datetime.now() - patient.arrival_time).total_seconds() / 60
-            print(f"  {i:2d}. {patient.patient_id} - {patient.service_type.value.title()} - "
-                  f"Priority {patient.priority_level} - Wait: {wait_time:.1f}min")
-
-    def handle_simulate(self, command: str):
-        """Handle simulate command"""
-        parts = command.split()
-        hours = int(parts[1]) if len(parts) > 1 else 1
-
-        print(f"Running simulation for {hours} hours...")
-        self.patient_simulator.start_realistic_simulation(
-            duration_hours=hours,
-            pattern_name='normal_day',
-            real_time=False
-        )
-
-        # Wait for simulation to complete
-        time.sleep(hours * 2)  # Give some extra time
-
-    def handle_animation(self):
-        """Handle animation command"""
-        if not self.animation or not self.animation.running:
-            self.animation = HealthcareAnimation(self.queue_manager, update_interval=1000)
-            print("Animation started. Close window to return.")
-        else:
-            print("Animation already running")
-
-    def handle_test(self):
-        """Handle test command"""
-        print("Running quick tests...")
-        tester = HealthcareSystemTester()
-        results = tester.run_all_tests()
-
-        if 'summary' in results['main_tests']:
-            summary = results['main_tests']['summary']
-            print(f"Tests completed: {summary['passed_tests']}/{summary['total_tests']} passed")
-
-    def print_help(self):
-        """Print help information"""
-        print("\nHealthcare Queue Management System - Interactive Mode")
-        print("="*55)
-        print("Available commands:")
-        print("  add [type] [priority] - Add patient (type: routine/urgent/specialist/critical)")
-        print("  status               - Show current queue status")
-        print("  patients            - List all patients")
-        print("  simulate [hours]     - Run simulation for specified hours")
-        print("  animation           - Start real-time animation")
-        print("  test                - Run quick tests")
-        print("  help                - Show this help")
-        print("  exit                - Exit application")
-        print()
-
-    def add_sample_patients(self, count: int = 10):
-        """Add sample patients for demonstration"""
-        logger.info(f"Adding {count} sample patients...")
-
-        sample_data = [
-            (ServiceType.ROUTINE, MDSpecialty.GENERAL, 1),
-            (ServiceType.ROUTINE, MDSpecialty.GENERAL, 2),
-            (ServiceType.URGENT, MDSpecialty.CARDIOLOGIST, 4),
-            (ServiceType.SPECIALIST, MDSpecialty.PEDIATRIC, 3),
-            (ServiceType.ROUTINE, MDSpecialty.ORTHOPEDIC, 1),
-            (ServiceType.URGENT, MDSpecialty.GENERAL, 3),
-            (ServiceType.CRITICAL, MDSpecialty.GENERAL, 5),
-            (ServiceType.SPECIALIST, MDSpecialty.DERMATOLOGY, 2),
-        ]
-
-        added = 0
-        for i in range(count):
-            if i < len(sample_data):
-                service_type, specialty, priority = sample_data[i]
-            else:
-                service_type = ServiceType.ROUTINE
-                specialty = MDSpecialty.GENERAL
-                priority = 1
-
-            patient = Patient(
-                service_type=service_type,
-                md_requirement=specialty,
-                priority_level=priority
-            )
-
-            if self.queue_manager.add_patient(patient):
-                added += 1
-                logger.debug(f"Added sample patient {patient.patient_id}")
-
-        logger.info(f"Added {added}/{count} sample patients")
-
-    def cleanup(self):
-        """Cleanup application resources"""
-        logger.info("Cleaning up application resources...")
-
-        self.stop_monitoring()
-
-        if self.animation:
-            self.animation.stop()
-
-        if self.api_integrator:
-            self.api_integrator.stop_integration()
-
-    def _generate_realistic_appointment_schedule(self) -> List[tuple]:
-        """Generate a realistic appointment schedule for a healthcare clinic"""
-        from datetime import datetime, timedelta
-
-        # Base time for appointments (morning clinic)
-        base_time = datetime.now().replace(hour=8, minute=30, second=0, microsecond=0)
-
-        # Realistic appointment patterns for different specialties and urgency levels
-        schedule = []
-
-        # Morning rush (8:30 AM - 10:00 AM) - routine appointments
-        current_time = base_time
-        for i in range(6):  # 6 routine appointments
-            schedule.append((
-                current_time,
-                (ServiceType.ROUTINE, MDSpecialty.GENERAL, 1, current_time.strftime('%H:%M'))
-            ))
-            current_time += timedelta(minutes=15)  # 15-minute slots
-
-        # Mid-morning (10:00 AM - 11:00 AM) - mix of routine and specialist
-        for i in range(4):  # 4 mixed appointments
-            if i % 2 == 0:
-                # Specialist appointments
-                specialties = [MDSpecialty.CARDIOLOGIST, MDSpecialty.PEDIATRIC, MDSpecialty.ORTHOPEDIC]
-                schedule.append((
-                    current_time,
-                    (ServiceType.SPECIALIST, specialties[i//2], 2, current_time.strftime('%H:%M'))
-                ))
-            else:
-                # Routine appointments
-                schedule.append((
-                    current_time,
-                    (ServiceType.ROUTINE, MDSpecialty.GENERAL, 1, current_time.strftime('%H:%M'))
-                ))
-            current_time += timedelta(minutes=20)  # 20-minute slots for specialists
-
-        # Late morning (11:00 AM - 12:00 PM) - urgent cases and follow-ups
-        for i in range(3):  # 3 urgent/mixed appointments
-            if i == 1:  # One critical case
-                schedule.append((
-                    current_time,
-                    (ServiceType.CRITICAL, MDSpecialty.GENERAL, 5, current_time.strftime('%H:%M'))
-                ))
-            else:
-                schedule.append((
-                    current_time,
-                    (ServiceType.URGENT, MDSpecialty.GENERAL, 3, current_time.strftime('%H:%M'))
-                ))
-            current_time += timedelta(minutes=25)  # Longer slots for urgent cases
-
-        return schedule
+            
+        stats = self.simulator.get_stats()
+        total_patients = len(self.queue_manager.patient_history)
+        completed = len([p for p in self.queue_manager.patient_history 
+                        if p.status == ServiceStatus.COMPLETED])
+        
+        print("\n" + "="*50)
+        print("📊 ESTATÍSTICAS FINAIS")
+        print("="*50)
+        print(f"Pacientes Gerados: {stats['patients_added']}")
+        print(f"Total Processados: {total_patients}")
+        print(f"Atendimentos Concluídos: {completed}")
+        
+        if total_patients > 0:
+            completion_rate = (completed / total_patients) * 100
+            print(f"Taxa de Conclusão: {completion_rate:.1f}%")
+        
+        # Exam type distribution
+        exam_counts = {}
+        for patient in self.queue_manager.patient_history:
+            exam_name = patient.exam_name
+            exam_counts[exam_name] = exam_counts.get(exam_name, 0) + 1
+        
+        if exam_counts:
+            print("\n📋 Distribuição por Tipo de Exame:")
+            for exam_name, count in sorted(exam_counts.items(), key=lambda x: x[1], reverse=True):
+                percentage = (count / total_patients) * 100
+                print(f"  {exam_name}: {count} ({percentage:.1f}%)")
+        
+        # Queue efficiency analysis
+        print("\n⚡ Análise de Eficiência:")
+        total_wait_time = sum(queue.get_estimated_wait_time() 
+                             for queue in self.queue_manager.exam_queues.values())
+        avg_wait_time = total_wait_time / len(self.queue_manager.exam_queues) if self.queue_manager.exam_queues else 0
+        print(f"Tempo Médio de Espera: {avg_wait_time:.1f} minutos")
+        
+        # Smart distribution effectiveness
+        queue_loads = [len(queue.patients) for queue in self.queue_manager.exam_queues.values()]
+        if queue_loads:
+            load_variance = sum((load - sum(queue_loads)/len(queue_loads))**2 for load in queue_loads) / len(queue_loads)
+            print(f"Balanceamento de Filas: {'Excelente' if load_variance < 2 else 'Bom' if load_variance < 5 else 'Regular'}")
+        
+        print("="*50)
 
 
 def main():
-    """Main application entry point"""
-    parser = argparse.ArgumentParser(description='Healthcare Queue Management System')
-    parser.add_argument('mode', nargs='?', default='patient_arrival_demo',
-                       choices=['patient_arrival_demo', 'realistic_demo', 'demo', 'simulation', 'test', 'interactive'],
-                       help='Application mode')
-    parser.add_argument('--verbose', '-v', action='store_true',
-                       help='Enable verbose logging')
-
-    args = parser.parse_args()
-
-    if args.verbose:
-        logging.getLogger().setLevel(logging.DEBUG)
-
-    # Create and run application
-    app = HealthcareQueueApplication(args.mode)
-
-    try:
-        if args.mode == 'patient_arrival_demo':
-            app.run_patient_arrival_demo()
-        elif args.mode == 'realistic_demo':
-            app.run_realistic_demo()
-        elif args.mode == 'demo':
-            app.run_demo()
-        elif args.mode == 'simulation':
-            app.run_simulation()
-        elif args.mode == 'test':
-            app.run_tests()
-        elif args.mode == 'interactive':
-            app.run_interactive()
+    """Main entry point"""
+    mode = "start"  # Default mode
+    duration = None
+    
+    if len(sys.argv) > 1:
+        if sys.argv[1] == "sim":
+            mode = "sim"
+            duration = int(sys.argv[2]) if len(sys.argv) > 2 else 60
+        elif sys.argv[1] == "guisim":
+            mode = "guisim"
         else:
-            print(f"Unknown mode: {args.mode}")
-            parser.print_help()
-
-    except KeyboardInterrupt:
-        print("\nApplication interrupted by user")
-    except Exception as e:
-        print(f"Application error: {e}")
-        if args.verbose:
-            raise
-    finally:
-        app.cleanup()
+            mode = "start"
+    
+    print("🚀 Iniciando Sistema de Filas - Saúde Ocupacional Brasileira")
+    
+    app = BrazilianHealthcareApplication()
+    
+    if mode == "sim":
+        # Queue management + background sim
+        app.simulator.start_simulation(duration)
+        app.run()
+    elif mode == "guisim":
+        # Queue management + GUI + simulation
+        app.simulator.start_simulation(30)
+        app.run()
+    else:
+        # Just queue management, wait for API
+        print("📡 Aguardando pacientes via API...")
+        app.run()
 
 
 if __name__ == "__main__":
