@@ -90,7 +90,7 @@ class BrazilianHealthcareApplication:
             print("🔄 Sistema de monitoramento iniciado")
             
             # Start pygame display
-            self.display = BrazilianHealthcarePygameDisplay(self.queue_manager)
+            self.display = BrazilianHealthcarePygameDisplay(self.queue_manager, self.simulator)
             print("🎮 Interface gráfica inicializada")
             
             # Status monitoring

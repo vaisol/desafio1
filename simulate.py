@@ -59,18 +59,18 @@ class BrazilianPatientSimulator:
         self.patients_added = 0
         self.arrival_interval = 4.0  # 4 seconds between arrivals
         
-        # Realistic exam distribution for occupational health
+        # Balanced exam distribution to ensure all queues are populated
         self.exam_weights = {
-            ExamType.CONSULTA_OCUPACIONAL: 0.25,      # Most common
-            ExamType.EXAMES_LABORATORIAIS: 0.20,      # Very common
-            ExamType.ELETROCARDIOGRAMA: 0.15,         # Common
-            ExamType.TVI_ACUIDADE_VISUAL: 0.12,       # Common
-            ExamType.AUDIOMETRIA: 0.10,               # Regular
-            ExamType.ESPIROMETRIA: 0.08,              # Regular
-            ExamType.RX: 0.05,                        # Less common
-            ExamType.CONSULTA_OFTALMOLOGICA: 0.03,    # Less common
-            ExamType.TESTE_ERGOMETRICO: 0.015,        # Rare
-            ExamType.ELETROENCEFALOGRAMA: 0.005       # Very rare
+            ExamType.CONSULTA_OCUPACIONAL: 0.15,
+            ExamType.EXAMES_LABORATORIAIS: 0.14,
+            ExamType.ELETROCARDIOGRAMA: 0.15,
+            ExamType.TVI_ACUIDADE_VISUAL: 0.12,
+            ExamType.AUDIOMETRIA: 0.10,
+            ExamType.ESPIROMETRIA: 0.08,
+            ExamType.RX: 0.05,
+            ExamType.CONSULTA_OFTALMOLOGICA: 0.08,
+            ExamType.TESTE_ERGOMETRICO: 0.07,
+            ExamType.ELETROENCEFALOGRAMA: 0.06
         }
     
     def _generate_realistic_patient(self, force_priority: Optional[str] = None) -> Patient:
@@ -106,6 +106,16 @@ class BrazilianPatientSimulator:
         
         return patient
     
+    def add_single_patient(self):
+        """Generates and adds a single patient to the queue."""
+        patient = self._generate_realistic_patient()
+        success = self.queue_manager.add_patient(patient)
+        if success:
+            print(f"👨‍⚕️ Manually added patient {patient.patient_id} for {patient.exam_name}.")
+        else:
+            print(f"⚠️ Failed to add manual patient.")
+        return success
+
     def start_simulation(self, duration_minutes: int = 30):
         """Start patient arrival simulation with detailed logging"""
         if self.running:

@@ -52,34 +52,29 @@ AVATAR_IMAGE = None
 
 
 def _draw_fallback_avatar(surface, x, y, size, color, priority=1):
-    """Draw a simple human avatar as a fallback"""
-    # Head
-    head_radius = size // 4
-    pygame.draw.circle(surface, color, (x, y - size//3), head_radius)
-    
-    # Body
-    body_height = size // 2
-    pygame.draw.rect(surface, color, (x - size//6, y - size//6, size//3, body_height))
-    
-    # Arms
-    arm_length = size // 3
-    pygame.draw.line(surface, color, (x - size//6, y), (x - arm_length, y + size//6), 3)
-    pygame.draw.line(surface, color, (x + size//6, y), (x + arm_length, y + size//6), 3)
-    
-    # Legs
-    leg_length = size // 3
-    pygame.draw.line(surface, color, (x - size//12, y + body_height - size//6), 
-                     (x - size//6, y + body_height + leg_length), 3)
-    pygame.draw.line(surface, color, (x + size//12, y + body_height - size//6), 
-                     (x + size//6, y + body_height + leg_length), 3)
-    
-    # Priority indicator
-    if priority > 3:
-        # High priority - red circle
-        pygame.draw.circle(surface, COLORS['danger'], (x + size//3, y - size//3), 8)
-        font = pygame.font.Font(None, 16)
-        priority_text = font.render("!", True, COLORS['light'])
-        surface.blit(priority_text, (x + size//3 - 3, y - size//3 - 6))
+    """Draw a fallback avatar with a priority-colored background."""
+    # Determine background color based on priority, consistent with the main function
+    background_color = None
+    if priority >= 5:
+        background_color = COLORS['light']
+    elif priority == 4:
+        background_color = COLORS['danger']
+    elif priority == 3:
+        background_color = COLORS['warning']
+    else:  # Priority 1 and 2
+        background_color = COLORS['success']
+
+    avatar_rect = pygame.Rect(x - size // 2, y - size // 2, size, size)
+
+    # Draw the background color
+    if background_color:
+        pygame.draw.rect(surface, background_color, avatar_rect, border_radius=8)
+
+    # Draw a placeholder "P" to indicate a missing image but maintain visualization
+    font = pygame.font.Font(None, int(size * 0.8))
+    text = font.render("P", True, COLORS['dark'])
+    text_rect = text.get_rect(center=avatar_rect.center)
+    surface.blit(text, text_rect)
 
 
 def draw_human_avatar(surface, x, y, size, color, priority=1, animate=False):
@@ -168,8 +163,9 @@ class SmartQueueDistributor:
 class BrazilianHealthcarePygameDisplay:
     """Pygame display for Brazilian healthcare queue system"""
     
-    def __init__(self, queue_manager, width=1400, height=900):
+    def __init__(self, queue_manager, simulator, width=1400, height=900):
         self.queue_manager = queue_manager
+        self.simulator = simulator
         self.width = width
         self.height = height
         
@@ -192,6 +188,11 @@ class BrazilianHealthcarePygameDisplay:
         self.header_height = 80
         self.sidebar_width = 300
         self.queue_panel_width = (width - self.sidebar_width) // 2
+
+        # Buttons
+        self.add_patient_button = pygame.Rect(self.width - 290, self.height - 60, 120, 40)
+        self.simulate_button = pygame.Rect(self.width - 160, self.height - 60, 100, 40)
+        self.reset_button = pygame.Rect(self.width - 50, self.height - 60, 40, 40)
     
     def draw_header(self):
         """Draw header with system info"""
@@ -366,37 +367,6 @@ class BrazilianHealthcarePygameDisplay:
                     self.screen.blit(warning_text, (avatar_x + avatar_size//3 - 3, 
                                                    avatar_y - avatar_size//3 - 6))
     
-    def draw_legend(self):
-        """Draw legend for exam types"""
-        # Position legend in right bottom corner
-        legend_width = 300
-        legend_height = 140
-        legend_rect = pygame.Rect(self.width - legend_width - 10, self.height - legend_height - 10, 
-                                 legend_width, legend_height)
-        pygame.draw.rect(self.screen, COLORS['light'], legend_rect)
-        pygame.draw.rect(self.screen, COLORS['dark'], legend_rect, 1)
-        
-        legend_text = self.font.render("Legenda dos Exames:", True, COLORS['dark'])
-        self.screen.blit(legend_text, (legend_rect.x + 5, legend_rect.y + 5))
-        
-        # Show exam colors in 2 columns
-        y_pos = legend_rect.y + 25
-        col = 0
-        for exam_type, color in list(EXAM_COLORS.items())[:8]:  # Show first 8
-            x_pos = legend_rect.x + 5 + (col % 2) * 145
-            
-            # Color indicator (small human avatar)
-            draw_human_avatar(self.screen, x_pos + 10, y_pos + 8, 32, color)
-            
-            # Exam name
-            exam_name = EXAM_NAMES.get(exam_type, "")[:12]
-            text = self.small_font.render(exam_name, True, COLORS['dark'])
-            self.screen.blit(text, (x_pos + 25, y_pos))
-            
-            col += 1
-            if col % 2 == 0:
-                y_pos += 15
-    
     def handle_events(self):
         """Handle pygame events"""
         for event in pygame.event.get():
@@ -405,6 +375,15 @@ class BrazilianHealthcarePygameDisplay:
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     self.running = False
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if not self.simulator.running:
+                    if self.add_patient_button.collidepoint(event.pos):
+                        self.simulator.add_single_patient()
+                    elif self.simulate_button.collidepoint(event.pos):
+                        # Default simulation of 10 minutes from button
+                        self.simulator.start_simulation(duration_minutes=10)
+                    elif self.reset_button.collidepoint(event.pos):
+                        self.queue_manager.reset_system()
     
     def update_display(self):
         """Update the display"""
@@ -413,10 +392,28 @@ class BrazilianHealthcarePygameDisplay:
         self.draw_header()
         self.draw_rooms_panel()
         self.draw_queues_panel()
-        self.draw_legend()
+        self.draw_buttons()
         
         pygame.display.flip()
     
+    def draw_buttons(self):
+        """Draw control buttons if simulation is not active."""
+        if not self.simulator.running:
+            # Add Patient Button
+            pygame.draw.rect(self.screen, COLORS['primary'], self.add_patient_button, border_radius=5)
+            add_text = self.font.render("Add Patient", True, COLORS['light'])
+            self.screen.blit(add_text, (self.add_patient_button.x + 10, self.add_patient_button.y + 12))
+
+            # Simulate Button
+            pygame.draw.rect(self.screen, COLORS['success'], self.simulate_button, border_radius=5)
+            sim_text = self.font.render("Simulate", True, COLORS['light'])
+            self.screen.blit(sim_text, (self.simulate_button.x + 20, self.simulate_button.y + 12))
+
+            # Reset Button
+            pygame.draw.rect(self.screen, COLORS['danger'], self.reset_button, border_radius=5)
+            reset_text = self.font.render("R", True, COLORS['light'])
+            self.screen.blit(reset_text, (self.reset_button.x + 15, self.reset_button.y + 12))
+
     def run(self):
         """Main display loop"""
         while self.running:
@@ -472,6 +469,20 @@ class BrazilianHealthcareQueueManager:
                 self.patient_history.append(patient)
             return success
     
+    def reset_system(self):
+        """Reset all queues and patient data."""
+        with self._lock:
+            for queue in self.exam_queues.values():
+                queue.patients.clear()
+                queue.first_patient_service_start = None
+
+            # Note: This is a simple reset. For a full reset, we might need to
+            # re-initialize rooms and staff if their states can change permanently.
+            # For now, we assume only dynamic patient data needs clearing.
+            self.active_patients.clear()
+            self.patient_history.clear()
+            print("🔄 System has been reset.")
+
     def process_next_patient(self, room_id: str) -> bool:
         """Process next patient in compatible queue"""
         with self._lock:
