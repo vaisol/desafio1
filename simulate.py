@@ -59,22 +59,22 @@ class BrazilianPatientSimulator:
         self.patients_added = 0
         self.arrival_interval = 4.0  # 4 seconds between arrivals
         
-        # Realistic exam distribution for occupational health
+        # Balanced exam distribution to ensure all queues are populated
         self.exam_weights = {
-            ExamType.CONSULTA_OCUPACIONAL: 0.25,      # Most common
-            ExamType.EXAMES_LABORATORIAIS: 0.20,      # Very common
-            ExamType.ELETROCARDIOGRAMA: 0.15,         # Common
-            ExamType.TVI_ACUIDADE_VISUAL: 0.12,       # Common
-            ExamType.AUDIOMETRIA: 0.10,               # Regular
-            ExamType.ESPIROMETRIA: 0.08,              # Regular
-            ExamType.RX: 0.05,                        # Less common
-            ExamType.CONSULTA_OFTALMOLOGICA: 0.03,    # Less common
-            ExamType.TESTE_ERGOMETRICO: 0.015,        # Rare
-            ExamType.ELETROENCEFALOGRAMA: 0.005       # Very rare
+            ExamType.CONSULTA_OCUPACIONAL: 0.15,
+            ExamType.EXAMES_LABORATORIAIS: 0.14,
+            ExamType.ELETROCARDIOGRAMA: 0.15,
+            ExamType.TVI_ACUIDADE_VISUAL: 0.12,
+            ExamType.AUDIOMETRIA: 0.10,
+            ExamType.ESPIROMETRIA: 0.08,
+            ExamType.RX: 0.05,
+            ExamType.CONSULTA_OFTALMOLOGICA: 0.08,
+            ExamType.TESTE_ERGOMETRICO: 0.07,
+            ExamType.ELETROENCEFALOGRAMA: 0.06
         }
     
-    def _generate_realistic_patient(self) -> Patient:
-        """Generate patient with realistic Brazilian healthcare exam"""
+    def _generate_realistic_patient(self, force_priority: Optional[str] = None) -> Patient:
+        """Generate patient with realistic Brazilian healthcare exam, with optional priority forcing."""
         # Select exam type based on realistic distribution
         exam_type = random.choices(
             list(self.exam_weights.keys()),
@@ -84,22 +84,38 @@ class BrazilianPatientSimulator:
         # Create patient
         patient = create_sample_patient(exam_type)
         
-        # Set realistic priority
-        if exam_type in [ExamType.ELETROCARDIOGRAMA, ExamType.TESTE_ERGOMETRICO]:
-            patient.priority_level = random.choice([2, 3])  # Higher priority for cardiac
-        elif exam_type == ExamType.CONSULTA_OCUPACIONAL:
-            patient.priority_level = random.choice([1, 2])  # Normal priority
+        # Set priority based on simulation phase
+        if force_priority == 'high':
+            patient.priority_level = random.choice([4, 5])
+            patient.category = random.choice(["PCD", "Idoso", "Demissional"])
+        elif force_priority == 'low':
+            patient.priority_level = random.choice([1, 2])
         else:
-            patient.priority_level = 1  # Standard priority
+            # Original realistic priority logic
+            if exam_type in [ExamType.ELETROCARDIOGRAMA, ExamType.TESTE_ERGOMETRICO]:
+                patient.priority_level = random.choice([2, 3])
+            elif exam_type == ExamType.CONSULTA_OCUPACIONAL:
+                patient.priority_level = random.choice([1, 2])
+            else:
+                patient.priority_level = 1
         
         # Simulate prerequisite completion
         for prereq in patient.prerequisites:
             if prereq.type != PrerequisiteType.NONE:
-                # 90% chance prerequisites are completed for Brazilian patients
                 prereq.completed = random.random() < 0.9
         
         return patient
     
+    def add_single_patient(self):
+        """Generates and adds a single patient to the queue."""
+        patient = self._generate_realistic_patient()
+        success = self.queue_manager.add_patient(patient)
+        if success:
+            print(f"👨‍⚕️ Manually added patient {patient.patient_id} for {patient.exam_name}.")
+        else:
+            print(f"⚠️ Failed to add manual patient.")
+        return success
+
     def start_simulation(self, duration_minutes: int = 30):
         """Start patient arrival simulation with detailed logging"""
         if self.running:
@@ -114,9 +130,16 @@ class BrazilianPatientSimulator:
             
             while (datetime.now() - start_time).total_seconds() / 60 < duration_minutes and self.running:
                 try:
-                    # Generate patient
-                    patient = self._generate_realistic_patient()
+                    # Determine simulation phase
+                    elapsed_seconds = (datetime.now() - start_time).total_seconds()
                     
+                    # Phase 1: Low priority patients for the first 30 seconds
+                    if elapsed_seconds < 30:
+                        patient = self._generate_realistic_patient(force_priority='low')
+                    # Phase 2: High priority patients after 30 seconds
+                    else:
+                        patient = self._generate_realistic_patient(force_priority='high')
+
                     # Add to queue using smart distribution
                     success = self.queue_manager.add_patient(patient)
                     
