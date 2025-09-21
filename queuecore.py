@@ -55,6 +55,24 @@ EXAM_NAMES = {
 }
 
 
+class ClientCategory(Enum):
+    """Client categories with priority ranking"""
+    # Highest priority
+    PCD = ("PCD", 5)
+    IDOSO = ("Idoso", 5)
+    # High priority
+    DEMISSIONAL = ("Demissional", 4)
+    # Medium priority
+    PERIODICO = ("Periódico", 3)
+    MUDANCA_FUNCAO = ("Mudança de Função", 3)
+    RETORNO_TRABALHO = ("Retorno ao Trabalho", 3)
+    # Low priority
+    ADMISSIONAL = ("Admissional", 2)
+
+    def __init__(self, description, priority):
+        self.description = description
+        self.priority = priority
+
 class ServiceStatus(Enum):
     WAITING = "waiting"
     IN_SERVICE = "in_service"
@@ -73,6 +91,8 @@ class PrerequisiteType(Enum):
     FASTING = "fasting"
     URINE_SAMPLE = "urine_ready"
     STOOL_SAMPLE = "stool_ready"
+    AUDIOMETRIA_COMPLETED = "audiometria_completed"
+    ACUIDADE_VISUAL_COMPLETED = "acuidade_visual_completed"
 
 
 @dataclass
@@ -90,12 +110,18 @@ class Patient:
     patient_id: str = field(default_factory=lambda: str(uuid.uuid4())[:8])
     arrival_time: datetime = field(default_factory=datetime.now)
     exam_type: ExamType = ExamType.CONSULTA_OCUPACIONAL
-    priority_level: int = 1  # 1-5
+    category: ClientCategory = ClientCategory.ADMISSIONAL
     status: ServiceStatus = ServiceStatus.WAITING
     appointment_time: Optional[datetime] = None
     prerequisites: List[Prerequisite] = field(default_factory=list)
+    completed_exams: Set[ExamType] = field(default_factory=set)
     assigned_room: Optional[str] = None
-    
+
+    @property
+    def priority_level(self) -> int:
+        """Get priority level from category"""
+        return self.category.priority
+
     @property
     def estimated_duration(self) -> int:
         """Get exam duration in minutes"""
@@ -173,7 +199,7 @@ class ExamQueue:
         inserted = False
         for i, existing_patient in enumerate(self.patients):
             if (patient.priority_level > existing_patient.priority_level or
-                (patient.priority_level == existing_patient.priority_level and 
+                (patient.priority_level == existing_patient.priority_level and
                  patient.arrival_time < existing_patient.arrival_time)):
                 self.patients.insert(i, patient)
                 inserted = True
@@ -189,7 +215,7 @@ class ExamQueue:
                 self.first_patient_service_start = datetime.now()
         
         return True
-    
+
     def get_next_patient(self) -> Optional[Patient]:
         """Get next patient who has completed prerequisites"""
         for patient in self.patients:
@@ -242,9 +268,9 @@ class ExamQueue:
 
 
 
-def create_sample_patient(exam_type: ExamType) -> Patient:
+def create_sample_patient(exam_type: ExamType, category: ClientCategory = ClientCategory.ADMISSIONAL) -> Patient:
     """Create sample patient with realistic prerequisites"""
-    patient = Patient(exam_type=exam_type)
+    patient = Patient(exam_type=exam_type, category=category)
     
     # Add prerequisites based on exam type
     if exam_type == ExamType.EXAMES_LABORATORIAIS:

@@ -81,16 +81,13 @@ class BrazilianPatientSimulator:
             weights=list(self.exam_weights.values())
         )[0]
         
+        # Assign a random client category
+        categories = list(ClientCategory)
+        weights = [0.02, 0.05, 0.1, 0.4, 0.1, 0.1, 0.23] # PCD, IDOSO, DEMISSIONAL, PERIODICO, MUDANCA_FUNCAO, RETORNO_TRABALHO, ADMISSIONAL
+        category = random.choices(categories, weights=weights, k=1)[0]
+
         # Create patient
-        patient = create_sample_patient(exam_type)
-        
-        # Set realistic priority
-        if exam_type in [ExamType.ELETROCARDIOGRAMA, ExamType.TESTE_ERGOMETRICO]:
-            patient.priority_level = random.choice([2, 3])  # Higher priority for cardiac
-        elif exam_type == ExamType.CONSULTA_OCUPACIONAL:
-            patient.priority_level = random.choice([1, 2])  # Normal priority
-        else:
-            patient.priority_level = 1  # Standard priority
+        patient = create_sample_patient(exam_type, category)
         
         # Simulate prerequisite completion
         for prereq in patient.prerequisites:
@@ -98,6 +95,16 @@ class BrazilianPatientSimulator:
                 # 90% chance prerequisites are completed for Brazilian patients
                 prereq.completed = random.random() < 0.9
         
+        # Simulate random appointment times
+        if random.random() < 0.2: # 20% of patients have appointments
+            patient.appointment_time = datetime.now() + timedelta(minutes=random.randint(1, 5))
+
+        # Simulate completed exams
+        if random.random() < 0.3:
+            patient.completed_exams.add(ExamType.AUDIOMETRIA)
+        if random.random() < 0.3:
+            patient.completed_exams.add(ExamType.TVI_ACUIDADE_VISUAL)
+
         return patient
     
     def start_simulation(self, duration_minutes: int = 30):

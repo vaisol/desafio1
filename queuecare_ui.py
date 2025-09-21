@@ -34,6 +34,16 @@ COLORS = {
     'technician': (255, 140, 0)
 }
 
+CATEGORY_COLORS = {
+    ClientCategory.PCD: (255, 255, 255),
+    ClientCategory.IDOSO: (255, 255, 255),
+    ClientCategory.DEMISSIONAL: (220, 53, 69),
+    ClientCategory.PERIODICO: (255, 193, 7),
+    ClientCategory.MUDANCA_FUNCAO: (255, 193, 7),
+    ClientCategory.RETORNO_TRABALHO: (255, 193, 7),
+    ClientCategory.ADMISSIONAL: (40, 167, 69)
+}
+
 EXAM_COLORS = {
     ExamType.EXAMES_LABORATORIAIS: (220, 20, 60),
     ExamType.AUDIOMETRIA: (75, 0, 130),
@@ -48,27 +58,49 @@ EXAM_COLORS = {
 }
 
 
-def draw_human_avatar(surface, x, y, size, color, priority=1):
+def draw_human_avatar(surface, x, y, size, color, priority=1, backflip=False):
     """Draw a simple human avatar"""
-    # Head
-    head_radius = size // 4
-    pygame.draw.circle(surface, color, (x, y - size//3), head_radius)
-    
-    # Body
-    body_height = size // 2
-    pygame.draw.rect(surface, color, (x - size//6, y - size//6, size//3, body_height))
-    
-    # Arms
-    arm_length = size // 3
-    pygame.draw.line(surface, color, (x - size//6, y), (x - arm_length, y + size//6), 3)
-    pygame.draw.line(surface, color, (x + size//6, y), (x + arm_length, y + size//6), 3)
-    
-    # Legs
-    leg_length = size // 3
-    pygame.draw.line(surface, color, (x - size//12, y + body_height - size//6), 
-                     (x - size//6, y + body_height + leg_length), 3)
-    pygame.draw.line(surface, color, (x + size//12, y + body_height - size//6), 
-                     (x + size//6, y + body_height + leg_length), 3)
+    if backflip:
+        # Draw the avatar upside down
+        # Head
+        head_radius = size // 4
+        pygame.draw.circle(surface, color, (x, y + size//3), head_radius)
+
+        # Body
+        body_height = size // 2
+        pygame.draw.rect(surface, color, (x - size//6, y + size//6, size//3, -body_height))
+
+        # Arms
+        arm_length = size // 3
+        pygame.draw.line(surface, color, (x - size//6, y), (x - arm_length, y - size//6), 3)
+        pygame.draw.line(surface, color, (x + size//6, y), (x + arm_length, y - size//6), 3)
+
+        # Legs
+        leg_length = size // 3
+        pygame.draw.line(surface, color, (x - size//12, y - body_height + size//6),
+                         (x - size//6, y - body_height - leg_length), 3)
+        pygame.draw.line(surface, color, (x + size//12, y - body_height + size//6),
+                         (x + size//6, y - body_height - leg_length), 3)
+    else:
+        # Head
+        head_radius = size // 4
+        pygame.draw.circle(surface, color, (x, y - size//3), head_radius)
+
+        # Body
+        body_height = size // 2
+        pygame.draw.rect(surface, color, (x - size//6, y - size//6, size//3, body_height))
+
+        # Arms
+        arm_length = size // 3
+        pygame.draw.line(surface, color, (x - size//6, y), (x - arm_length, y + size//6), 3)
+        pygame.draw.line(surface, color, (x + size//6, y), (x + arm_length, y + size//6), 3)
+
+        # Legs
+        leg_length = size // 3
+        pygame.draw.line(surface, color, (x - size//12, y + body_height - size//6),
+                         (x - size//6, y + body_height + leg_length), 3)
+        pygame.draw.line(surface, color, (x + size//12, y + body_height - size//6),
+                         (x + size//6, y + body_height + leg_length), 3)
     
     # Priority indicator
     if priority > 3:
@@ -279,12 +311,19 @@ class BrazilianHealthcarePygameDisplay:
                 avatar_x = queue_rect.x + 10 + avatar_col * (avatar_size + 10) + avatar_size // 2
                 avatar_y = queue_rect.y + 50 + avatar_row * (avatar_size + 15) + avatar_size // 2
                 
-                # Avatar color based on exam type
-                avatar_color = EXAM_COLORS.get(patient.exam_type, COLORS['info'])
+                # Avatar color based on client category
+                avatar_color = CATEGORY_COLORS.get(patient.category, COLORS['info'])
                 
+                # Check for backflip animation
+                backflip = False
+                if patient.appointment_time:
+                    time_diff = (patient.appointment_time - datetime.now()).total_seconds()
+                    if 0 < time_diff <= 120:
+                        backflip = True
+
                 # Draw human avatar
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size, 
-                                avatar_color, patient.priority_level)
+                                avatar_color, patient.priority_level, backflip)
                 
                 # Patient position and ID below avatar
                 position_text = f"#{j+1}"
@@ -424,50 +463,52 @@ class BrazilianHealthcareQueueManager:
                 self.patient_history.append(patient)
             return success
     
+    def find_patient_by_id(self, patient_id: str) -> Optional[Patient]:
+        """Find a patient in the history by ID"""
+        for p in self.patient_history:
+            if p.patient_id == patient_id:
+                return p
+        return None
+
     def process_next_patient(self, room_id: str) -> bool:
         """Process next patient in compatible queue"""
         with self._lock:
             if room_id not in self.exam_rooms:
                 return False
-            
+
             room = self.exam_rooms[room_id]
-            
+
             if room.is_occupied or not room.assigned_staff or not room.assigned_staff.is_available:
                 return False
+
+            # Get all patients from all queues that are compatible with the room
+            eligible_patients = []
+            for queue in self.exam_queues.values():
+                if any(exam_type in room.exam_types for exam_type in queue.exam_types):
+                    eligible_patients.extend(queue.patients)
+
+            if not eligible_patients:
+                return False
+
+            # Sort patients based on the new criteria
+            eligible_patients.sort(key=lambda p: (
+                not any(pr.type in [PrerequisiteType.URINE_SAMPLE, PrerequisiteType.STOOL_SAMPLE] and pr.completed for pr in p.prerequisites),
+                -p.priority_level,
+                not (p.exam_type == ExamType.CONSULTA_OCUPACIONAL and ExamType.AUDIOMETRIA in p.completed_exams and ExamType.TVI_ACUIDADE_VISUAL in p.completed_exams),
+                p.appointment_time if p.appointment_time else datetime.max,
+                p.arrival_time
+            ))
+
+            next_patient = eligible_patients[0]
             
-            # Find queue with patients for this room's exam types
-            next_patient = None
+            # Find the source queue of the selected patient
             source_queue = None
-            
-            # First try to find patients with completed prerequisites
-            for queue_id, queue in self.exam_queues.items():
-                for exam_type in room.exam_types:
-                    if exam_type in queue.exam_types:
-                        patient = queue.get_next_patient()  # This checks prerequisites
-                        if patient and patient.exam_type in room.exam_types:
-                            next_patient = patient
-                            source_queue = queue
-                            break
-                if next_patient:
+            for queue in self.exam_queues.values():
+                if next_patient in queue.patients:
+                    source_queue = queue
                     break
             
-            # If no patient with completed prerequisites, take any waiting patient
-            if not next_patient:
-                for queue_id, queue in self.exam_queues.items():
-                    for exam_type in room.exam_types:
-                        if exam_type in queue.exam_types and queue.patients:
-                            # Take first patient regardless of prerequisites
-                            for patient in queue.patients:
-                                if patient.exam_type in room.exam_types:
-                                    next_patient = patient
-                                    source_queue = queue
-                                    break
-                            if next_patient:
-                                break
-                    if next_patient:
-                        break
-            
-            if not next_patient or not source_queue:
+            if not source_queue:
                 return False
             
             # Start service countdown for first patient before removing them
@@ -517,11 +558,16 @@ class BrazilianHealthcareQueueManager:
                 room.assigned_staff.service_end_time = None
             
             # Update patient
-            for patient in self.patient_history:
-                if patient.patient_id == patient_id:
-                    patient.status = ServiceStatus.COMPLETED
-                    break
-            
+            patient = self.find_patient_by_id(patient_id)
+            if patient:
+                patient.status = ServiceStatus.COMPLETED
+                patient.completed_exams.add(patient.exam_type)
+
+                # "Lanche" notification for "exames laboratoriais"
+                if patient.exam_type == ExamType.EXAMES_LABORATORIAIS and any(pr.type in [PrerequisiteType.URINE_SAMPLE, PrerequisiteType.STOOL_SAMPLE] and pr.completed for pr in patient.prerequisites):
+                    with open("lanche_notifications.log", "a") as f:
+                        f.write(f"[{datetime.now()}] LANCHE NOTIFICATION: Patient {patient_id} has finished 'exames laboratoriais' and received a Meal Voucher.\n")
+
             del self.active_patients[patient_id]
             return True
     
@@ -549,6 +595,16 @@ class BrazilianHealthcareQueueManager:
                     if service_info['estimated_end'] <= current_time:
                         self.complete_service(patient_id)
                 
+                # Check for upcoming appointments
+                with self._lock:
+                    for queue in self.exam_queues.values():
+                        for patient in queue.patients:
+                            if patient.appointment_time:
+                                time_diff = (patient.appointment_time - current_time).total_seconds()
+                                if 0 < time_diff <= 120:
+                                    # Placeholder for WhatsApp notification
+                                    print(f"WHATSAPP: Notifying patient {patient.patient_id} for appointment at {patient.appointment_time.strftime('%H:%M')}")
+
                 # Try to process next patients
                 processed_count = 0
                 for room_id in self.exam_rooms.keys():
