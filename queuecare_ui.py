@@ -286,16 +286,27 @@ class BrazilianHealthcarePygameDisplay:
                 draw_human_avatar(self.screen, avatar_x, avatar_y, avatar_size, 
                                 avatar_color, patient.priority_level)
                 
-                # Patient ID below avatar
-                id_text = self.small_font.render(patient.patient_id[:4], True, COLORS['dark'])
-                id_rect = id_text.get_rect(center=(avatar_x, avatar_y + avatar_size))
-                self.screen.blit(id_text, id_rect)
+                # Patient position and ID below avatar
+                position_text = f"#{j+1}"
+                pos_text = self.small_font.render(position_text, True, COLORS['dark'])
+                pos_rect = pos_text.get_rect(center=(avatar_x, avatar_y + avatar_size))
+                self.screen.blit(pos_text, pos_rect)
                 
-                # Individual wait time (time already waiting + estimated remaining)
-                time_waiting = (datetime.now() - patient.arrival_time).total_seconds() / 60
-                estimated_remaining = queue.get_individual_wait_time(patient.patient_id)
-                total_wait = time_waiting + estimated_remaining
-                wait_text = self.small_font.render(f"{total_wait:.0f}m", True, COLORS['dark'])
+                # Individual wait time based on queue position
+                patient_position = j + 1  # Position in queue (1-based)
+                estimated_wait = queue.get_individual_wait_time(patient.patient_id)
+                
+                # For first patient, show countdown with special formatting
+                if patient_position == 1 and queue.first_patient_service_start:
+                    # Show countdown in green with special indicator
+                    wait_text = self.small_font.render(f"⏱{estimated_wait:.0f}m", True, COLORS['success'])
+                elif patient_position == 1:
+                    # First patient but service not started yet
+                    wait_text = self.small_font.render(f"▶{estimated_wait:.0f}m", True, COLORS['warning'])
+                else:
+                    # Other patients show cumulative wait time
+                    wait_text = self.small_font.render(f"{estimated_wait:.0f}m", True, COLORS['info'])
+                
                 wait_rect = wait_text.get_rect(center=(avatar_x, avatar_y + avatar_size + 15))
                 self.screen.blit(wait_text, wait_rect)
                 
@@ -458,6 +469,9 @@ class BrazilianHealthcareQueueManager:
             
             if not next_patient or not source_queue:
                 return False
+            
+            # Start service countdown for first patient before removing them
+            source_queue.start_first_patient_service()
             
             # Assign patient to room
             source_queue.remove_patient(next_patient.patient_id)

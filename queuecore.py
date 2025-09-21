@@ -156,6 +156,7 @@ class ExamQueue:
     exam_types: List[ExamType]
     patients: List[Patient] = field(default_factory=list)
     max_capacity: int = 50
+    first_patient_service_start: Optional[datetime] = None
     
     def add_patient(self, patient: Patient) -> bool:
         """Add patient to queue"""
@@ -165,6 +166,9 @@ class ExamQueue:
         if patient.exam_type not in self.exam_types:
             return False
         
+        # Check if queue was empty (new first patient)
+        was_empty = len(self.patients) == 0
+        
         # Insert based on priority and arrival time
         inserted = False
         for i, existing_patient in enumerate(self.patients):
@@ -173,10 +177,16 @@ class ExamQueue:
                  patient.arrival_time < existing_patient.arrival_time)):
                 self.patients.insert(i, patient)
                 inserted = True
+                # If inserted at position 0, start service countdown
+                if i == 0:
+                    self.first_patient_service_start = datetime.now()
                 break
         
         if not inserted:
             self.patients.append(patient)
+            # If this is the first patient, start service countdown
+            if was_empty:
+                self.first_patient_service_start = datetime.now()
         
         return True
     
@@ -187,38 +197,46 @@ class ExamQueue:
                 return patient
         return None
     
+
+    
+    def get_estimated_wait_time(self) -> float:
+        """Calculate estimated wait time for last patient in queue"""
+        if not self.patients:
+            return 0.0
+        
+        # Return wait time of last patient (sum of all durations)
+        return sum(patient.estimated_duration for patient in self.patients)
+    
+    def get_individual_wait_time(self, target_patient_id: str) -> float:
+        """Calculate waiting time = sum of all previous patients' durations + my duration"""
+        wait_time = 0.0
+        
+        for patient in self.patients:
+            wait_time += patient.estimated_duration
+            if patient.patient_id == target_patient_id:
+                return wait_time
+        
+        return 0.0
+    
+    def start_first_patient_service(self):
+        """Mark that the first patient's service has started"""
+        if self.patients:
+            self.first_patient_service_start = datetime.now()
+    
     def remove_patient(self, patient_id: str) -> bool:
         """Remove patient from queue"""
         for i, patient in enumerate(self.patients):
             if patient.patient_id == patient_id:
+                # If removing first patient, reset service start time
+                if i == 0:
+                    self.first_patient_service_start = None
+                    # If there are more patients, start service for new first patient
+                    if len(self.patients) > 1:
+                        self.first_patient_service_start = datetime.now()
+                
                 self.patients.pop(i)
                 return True
         return False
-    
-    def get_estimated_wait_time(self) -> float:
-        """Calculate estimated wait time in minutes for all patients in queue"""
-        if not self.patients:
-            return 0.0
-        
-        # Calculate cumulative wait time for all patients
-        total_time = 0.0
-        for patient in self.patients:
-            total_time += patient.estimated_duration
-        
-        return total_time
-    
-    def get_individual_wait_time(self, target_patient_id: str) -> float:
-        """Calculate estimated wait time for a specific patient"""
-        wait_time = 0.0
-        
-        for patient in self.patients:
-            if patient.patient_id == target_patient_id:
-                break
-            # Only count patients ahead that can be processed
-            if patient.has_completed_prerequisites():
-                wait_time += patient.estimated_duration
-        
-        return wait_time
 
 
 
